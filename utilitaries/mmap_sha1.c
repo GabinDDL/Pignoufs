@@ -11,7 +11,7 @@
 #include <openssl/sha.h>
 
 
-int main(int argc, char **argv) {
+int map_shap1(int argc, char **argv) {
     int fd;         // dexcripteur du fichier a sha1sommer
     struct stat st; // pour taille de fd
     void *proj;     // le fichier fd projeté

@@ -1,0 +1,53 @@
+stages:
+  - build
+  - test
+  - format
+
+### Build stage
+#
+# build the project
+build:
+  image: gabinddl:cproject:latest
+  stage: build
+
+  script:
+    - echo "Build the project"
+    - make
+
+### Test stages
+#
+# run the unit tests
+test_unit:
+  image: gcc:latest
+  stage: test
+
+  dependencies:
+    - build
+
+  script:
+    - echo "Run the tests"
+    - make test
+
+# run the tests with valgrind
+# to check for memory leaks
+memory_leaks:
+  image: gabinddl/cproject:latest
+  stage: test
+
+  dependencies:
+    - build
+
+  script:
+    - echo "Run the tests with valgrind"
+    - make test-valgrind
+
+### Format stage
+#
+# check the code Format
+format:
+  image: gabinddl/cproject:latest
+  stage: format
+
+  script:
+    - echo "Check the code format"
+    - make check-format
