@@ -38,12 +38,24 @@ To run the program, run the following command:
 ./main.exe
 ```
 
+To run the program with valgrind, run the following command:
+
+```bash
+make exec-valgrind
+```
+
 ## Test
 
 To test the program, run the following command:
 
 ```bash
 make test
+```
+
+To test the program with valgrind, run the following command:
+
+```bash
+make test-valgrind
 ```
 
 ## Format
