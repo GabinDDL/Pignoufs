@@ -74,7 +74,7 @@ check-format:
 .PHONY: exec-valgrind
 
 exec-valgrind: all
-	$(VALGRIND) $(VALGRIND_OPTS) ./main
+	$(VALGRIND) $(VALGRIND_OPTS) ./$(EXEC)
 
 .PHONY: compile-utilitaries
 
