@@ -92,11 +92,11 @@ test: compile-tests
 .PHONY: test-valgrind
 
 test-valgrind: compile-tests-valgrind 
-	$(VALGRIND) $(VALGRIND_OPTS) ./test
+	$(VALGRIND) $(VALGRIND_OPTS) ./$(TEST)
 
 .PHONY: compile-tests compile-tests-valgrind
 
-compile-tests-valgrind: $(filter-out $(SRCOBJDIR)/$(EXEC).o $(SRCOBJDIR), $(OBJFILES)) $(TESTOBJFILES) $(CINTAOBJFILES)
+compile-tests-valgrind: $(filter-out $(SRCOBJDIR)/$(MAIN).o, $(OBJFILES)) $(TESTOBJFILES) $(CINTAOBJFILES)
 	$(CC) -o $(TEST) $^ -g $(CFLAGS) $(LIBFLAGS)
 
 compile-tests: $(filter-out $(SRCOBJDIR)/$(MAIN).o, $(OBJFILES)) $(TESTOBJFILES) $(CINTAOBJFILES)
