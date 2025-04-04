@@ -3,9 +3,9 @@
 
 #include "../cinta/cinta.h"
 
-test_info *serialization_connection();
-test_info *serialization_game();
-test_info *serialization_chat();
-test_info *game_table();
+test_info *test_address_bloc();
+test_info *test_bitmap_bloc();
+test_info *test_inode_bloc();
+test_info *test_super_bloc();
 
 #endif // TEST_H
