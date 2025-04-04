@@ -12,6 +12,7 @@ OBJDIR=obj
 
 SRCDIR=src
 SRCOBJDIR=$(OBJDIR)/$(SRCDIR)
+SRCOBJSTRUCTURESDIR=$(SRCOBJDIR)/structures
 
 TESTDIR=tests
 TESTOBJDIR=$(OBJDIR)/$(TESTDIR)
@@ -45,11 +46,13 @@ $(shell mkdir -p $(TESTOBJDIR))
 $(shell mkdir -p $(CINTAOBJDIR))
 $(shell mkdir -p $(UTILITARIESOBJDIR))
 
+$(shell mkdir -p $(SRCOBJSTRUCTURESDIR))
+
 
 $(SRCOBJDIR)/%.o: $(SRCDIR)/%.c
 	$(CC) -c -MMD -MP -o  $@ $< $(CFLAGS)
 
-$(TESTOBJDIR)/%.o: $(TESTCFILES) $(TESTHFILES)
+$(TESTOBJDIR)/%.o: $(TESTDIR)/%.c
 	$(CC) -c -o $@ $< $(CFLAGS)
 
 $(CINTAOBJDIR)/%.o: $(CINTADIR)/%.c $(CINTADIR)/%.h
