@@ -46,8 +46,8 @@ $(shell mkdir -p $(CINTAOBJDIR))
 $(shell mkdir -p $(UTILITARIESOBJDIR))
 
 
-$(SRCOBJDIR)/%.o: $(SRCFILES) $(SRCHFILES)
-	$(CC) -c -o $@ $< $(CFLAGS)
+$(SRCOBJDIR)/%.o: $(SRCDIR)/%.c
+	$(CC) -c -MMD -MP -o  $@ $< $(CFLAGS)
 
 $(TESTOBJDIR)/%.o: $(TESTCFILES) $(TESTHFILES)
 	$(CC) -c -o $@ $< $(CFLAGS)
