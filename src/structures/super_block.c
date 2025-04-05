@@ -8,7 +8,7 @@
 struct super_block *get_init_super_block(int32_t nb_b, int32_t nb_i, int32_t nb_a) {
     size_t block_size = get_block_size();
     struct super_block *sp_block = aligned_alloc(block_size, block_size); // Align with other blocks
-    memset(sp_block, 0, block_size);                                    // Other values are 0
+    memset(sp_block, 0, block_size);                                      // Other values are 0
     sp_block->info.type = Super;
 
     char m[sizeof(sp_block->data.magic)] = "pignoufs"; // magic value

@@ -68,7 +68,7 @@ int truncate_container(int fd, int32_t nb_blocks) {
 /**
  * Write size init_block at place of the container fd
  */
-int write_blocks_container(int fd, struct super_block *init_block, unsigned place, unsigned size) {
+int write_container_init_blocks(int fd, struct super_block *init_block, unsigned place, unsigned size) {
     size_t block_size = get_block_size();
 
     void *map = mmap(NULL, size * block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, place * block_size);
@@ -92,7 +92,7 @@ int write_blocks_container(int fd, struct super_block *init_block, unsigned plac
  */
 int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_allocables) {
     struct super_block *sp = get_init_super_block(nb_blocks, nb_inodes, nb_allocables);
-    if (write_blocks_container(fd, sp, 0, 1) == EXIT_FAILURE) {
+    if (write_container_init_blocks(fd, sp, 0, 1) == EXIT_FAILURE) {
         fprintf(stderr, "Error while writing superblock for %d descritor.\n", fd);
         free(sp);
         return EXIT_FAILURE;
