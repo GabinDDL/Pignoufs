@@ -25,6 +25,6 @@ struct super_block {
 /**
  * Returns the initialization super block value
  */
-struct super_bloc *get_init_super_block(int32_t nb_b, int32_t nb_i, int32_t nb_a);
+struct super_block *get_init_super_block(int32_t nb_b, int32_t nb_i, int32_t nb_a);
 
 #endif // SUPER_BLOCK_H

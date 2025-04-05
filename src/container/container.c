@@ -1,11 +1,14 @@
 #include "container.h"
 #include "../structures/block_info.h"
+#include "../structures/super_block.h"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 /**
@@ -62,8 +65,49 @@ int truncate_container(int fd, int32_t nb_blocks) {
     return EXIT_SUCCESS;
 }
 
-int init_container_blocks(int32_t nb_blocks, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocables) {
-    // TODO Init superblock
+/**
+ * Write size init_block at place of the container fd
+ */
+int write_blocks_container(int fd, struct super_block *init_block, unsigned place, unsigned size) {
+    size_t block_size = get_block_size();
+
+    void *map = mmap(NULL, size * block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, place * block_size);
+
+    if (map == MAP_FAILED) {
+        fprintf(stderr, "Error while projecting %d descriptor to write blocks.\n", fd);
+        return EXIT_FAILURE;
+    }
+    for (unsigned i = 0; i < size; i++) {
+        memcpy(map + i * block_size, init_block, block_size);
+    }
+    if (msync(map, size * block_size, MS_SYNC) < 0) {
+        fprintf(stderr, "Error while sync %d descriptor to write blocks.\n", fd);
+    }
+    munmap(map, size * block_size);
+    return EXIT_SUCCESS;
+}
+
+/**
+ * Init the superblock of fd container
+ */
+int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_allocables) {
+    struct super_block *sp = get_init_super_block(nb_blocks, nb_inodes, nb_allocables);
+    if (write_blocks_container(fd, sp, 0, 1) == EXIT_FAILURE) {
+        fprintf(stderr, "Error while writing superblock for %d descritor.\n", fd);
+        free(sp);
+        return EXIT_FAILURE;
+    }
+    free(sp);
+    return EXIT_SUCCESS;
+}
+
+/**
+ * Initialize every blocks of fd container
+ */
+int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocables) {
+    if (init_superblock(fd, nb_blocks, nb_inodes, nb_allocables) == EXIT_FAILURE) {
+        return EXIT_FAILURE;
+    }
     // TODO Init bitmaps
     // TODO Init nb_inodes
     // TODO Init nb_allocables
@@ -86,11 +130,11 @@ int init_container(char *path, int32_t nb_inodes, int32_t nb_allocables) {
     int32_t nb_blocks = get_nb_blocks(nb_inodes, nb_allocables);
     int32_t nb_bitmaps = get_nb_bitmaps(nb_blocks);
 
-    if (init_container_blocks(nb_blocks, nb_bitmaps, nb_inodes, nb_allocables) == EXIT_FAILURE) {
+    if (truncate_container(fd, nb_blocks) == EXIT_FAILURE) {
         goto cleanup;
     }
 
-    if (truncate_container(fd, nb_blocks) == EXIT_FAILURE) {
+    if (init_container_blocks(fd, nb_blocks, nb_bitmaps, nb_inodes, nb_allocables) == EXIT_FAILURE) {
         goto cleanup;
     }
 
