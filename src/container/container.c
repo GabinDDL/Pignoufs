@@ -75,6 +75,10 @@ int init_container_blocks(int32_t nb_blocks, int32_t nb_bitmaps, int32_t nb_inod
  * Initialize container in regular file at path, with the number of inode and allocable blocks
  */
 int init_container(char *path, int32_t nb_inodes, int32_t nb_allocables) {
+    if (nb_inodes < 0 || nb_allocables < 0) {
+        fprintf(stderr, "Values of inodes or allocables should not be negatives");
+        return EXIT_FAILURE;
+    }
     int fd = create_container(path);
     if (fd < 0) {
         return EXIT_FAILURE;
