@@ -1,6 +1,8 @@
 #include "container.h"
+#include "../structures/bitmap_block.h"
 #include "../structures/block_info.h"
 #include "../structures/super_block.h"
+#include "../utils/int_utils.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -102,13 +104,66 @@ int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_all
 }
 
 /**
+ * Init every bitmap blocks of fd container
+ */
+int init_bitmap_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps) {
+    size_t block_size = get_block_size();
+    void *map = mmap(NULL, nb_bitmaps * block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
+                     block_size); // Projection on every bitmaps
+
+    if (map == MAP_FAILED) {
+        fprintf(stderr, "Error while projecting %d descriptor to write blocks.\n", fd);
+        return EXIT_FAILURE;
+    }
+
+    struct bitmap_block **first_bitmaps =
+        get_init_bitmaps_blocks_with_bitmaps(nb_bitmaps);            // List of first bitmaps (with no free blocks)
+    struct bitmap_block *free_bitmap = get_init_free_bitmap_block(); // Init blocks for free allocated blocks
+
+    size_t nb_blocks_per_bitmap = get_nb_blocks_per_bitmap();
+    size_t first_bitmaps_len = (nb_bitmaps + nb_blocks_per_bitmap) / (nb_blocks_per_bitmap);
+
+    unsigned nb_bitmaps_remaining = nb_bitmaps;
+
+    // First we fill first bitmaps
+    for (unsigned i = 0; i < first_bitmaps_len; i++) {
+        if (nb_bitmaps_remaining == 1) { // If it is the last
+            fill_unused_blocks_of_bitmap(first_bitmaps[i], nb_blocks);
+        }
+        memcpy(map + i * block_size, first_bitmaps[i], block_size);
+        free(first_bitmaps[i]);
+        nb_bitmaps_remaining--;
+    }
+
+    // Then we fill the other bitmaps
+    for (unsigned i = first_bitmaps_len; i < nb_bitmaps; i++) {
+        if (nb_bitmaps_remaining == 1) { // If it is the last
+            fill_unused_blocks_of_bitmap(free_bitmap, nb_blocks);
+        }
+        memcpy(map + i * block_size, free_bitmap, block_size);
+        nb_bitmaps_remaining--;
+    }
+
+    free(first_bitmaps);
+    free(free_bitmap);
+
+    if (msync(map, nb_bitmaps * block_size, MS_SYNC) < 0) {
+        fprintf(stderr, "Error while sync %d descriptor to write blocks.\n", fd);
+    }
+    munmap(map, nb_bitmaps * block_size);
+    return EXIT_SUCCESS;
+}
+
+/**
  * Initialize every blocks of fd container
  */
 int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocables) {
     if (init_superblock(fd, nb_blocks, nb_inodes, nb_allocables) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
-    // TODO Init bitmaps
+    if (init_bitmap_blocks(fd, nb_blocks, nb_bitmaps) == EXIT_FAILURE) {
+        return EXIT_FAILURE;
+    }
     // TODO Init nb_inodes
     // TODO Init nb_allocables
     perror("TODO Init blocks");
