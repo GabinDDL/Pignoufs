@@ -1,5 +1,5 @@
 #include "container.h"
-#include "../structures/bloc_info.h"
+#include "../structures/block_info.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -12,14 +12,14 @@
  * Returns the number of bitmaps inside a file system with nb_blocks blocks
  */
 int32_t get_nb_bitmaps(int32_t nb_blocks) {
-    return (nb_blocks + EFFECTIVE_BLOC_SIZE * CHAR_BIT - 1) / (EFFECTIVE_BLOC_SIZE * CHAR_BIT);
+    return (nb_blocks + EFFECTIVE_BLOCK_SIZE * CHAR_BIT - 1) / (EFFECTIVE_BLOCK_SIZE * CHAR_BIT);
 }
 
 /**
  * Returns the number of blocks considering numbers of superbloc, bitmap, inode and allocable blocks.
  *
  */
-int32_t get_nb_blocs(int32_t nb_inodes, int32_t nb_allocables) {
+int32_t get_nb_blocks(int32_t nb_inodes, int32_t nb_allocables) {
     int32_t estimate_nbb = nb_inodes + nb_allocables + 1; // 1 for superbloc
 
     while (1) { // Loop to compute nb_bitmaps and new nbb
@@ -55,7 +55,7 @@ int create_container(char *path) {
  * Truncate the container with the number of blocks which should be inside it
  */
 int truncate_container(int fd, int32_t nb_blocks) {
-    if (ftruncate(fd, nb_blocks * (EFFECTIVE_BLOC_SIZE + sizeof(struct bloc_info))) < 0) {
+    if (ftruncate(fd, nb_blocks * (EFFECTIVE_BLOCK_SIZE + sizeof(struct block_info))) < 0) {
         fprintf(stderr, "Problem while truncating container.\n");
         return EXIT_FAILURE;
     }
@@ -83,7 +83,7 @@ int init_container(char *path, int32_t nb_inodes, int32_t nb_allocables) {
     if (fd < 0) {
         return EXIT_FAILURE;
     }
-    int32_t nb_blocks = get_nb_blocs(nb_inodes, nb_allocables);
+    int32_t nb_blocks = get_nb_blocks(nb_inodes, nb_allocables);
     int32_t nb_bitmaps = get_nb_bitmaps(nb_blocks);
 
     if (init_container_blocks(nb_blocks, nb_bitmaps, nb_inodes, nb_allocables) == EXIT_FAILURE) {
