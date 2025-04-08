@@ -2,7 +2,12 @@
 #define INODE_BLOCK_H
 
 #include "block_info.h"
+#include "../utils/hash.h"
+
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define INODE_NAME_LEN 256
 #define INODE_NB_ADDRESS 900
@@ -25,4 +30,9 @@ struct inode_block {
     struct inode_block_data data;
 };
 
-#endif // INODE_BLOCK_H
+/*
+ * Renvoie l'initialisation d'un bloc d'inode
+ */
+struct inode_block *initialisation_inode_bloc(uint32_t flags);
+
+#endif // INODE_BLOC_H
