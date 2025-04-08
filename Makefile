@@ -13,6 +13,7 @@ OBJDIR=obj
 SRCDIR=src
 SRCOBJDIR=$(OBJDIR)/$(SRCDIR)
 SRCOBJSTRUCTURESDIR=$(SRCOBJDIR)/structures
+SRCOBJCONTAINERSDIR=$(SRCOBJDIR)/container
 
 TESTDIR=tests
 TESTOBJDIR=$(OBJDIR)/$(TESTDIR)
@@ -47,6 +48,7 @@ $(shell mkdir -p $(CINTAOBJDIR))
 $(shell mkdir -p $(UTILITARIESOBJDIR))
 
 $(shell mkdir -p $(SRCOBJSTRUCTURESDIR))
+$(shell mkdir -p $(SRCOBJCONTAINERSDIR))
 
 
 $(SRCOBJDIR)/%.o: $(SRCDIR)/%.c
