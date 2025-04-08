@@ -34,5 +34,20 @@ struct inode_block {
  * Renvoie l'initialisation d'un bloc d'inode
  */
 struct inode_block *initialisation_inode_bloc(uint32_t flags);
+// struct inode_bloc *initialisation_inode_bloc(char *droit, char* verrouillage, int rep_ou_fichier);
+
+/*
+ * Retourne le code selon le paramètre donné
+ * 0 : ni lecture, ni écriture (donc "")
+ * 1 : lecture (donc "r")
+ * 2 : écriture (donc "w")
+ * 3 : lecture et écriture (donc "rw")
+ */
+// int traduction_droit_ou_verrouillage(char *c);
+
+/*
+ * Modification du nom d'inode
+ */
+int nom_inode_bloc(struct inode_bloc *i, const char *nom);
 
 #endif // INODE_BLOC_H
