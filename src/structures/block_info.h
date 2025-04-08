@@ -27,4 +27,6 @@ struct block_info {
     struct other_data odata;
 };
 
+size_t get_block_size();
+
 #endif // BLOCK_H
