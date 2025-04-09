@@ -1,11 +1,15 @@
 #include "inode_block.h"
 
-struct inode_bloc *initialisation_inode_bloc(uint32_t flags) {
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+
+struct inode_block *initialisation_inode_bloc(uint32_t flags) {
     /* Mise en place de la première partie de la structure : bloc_info */
-    size_t taille_bloc = get_bloc_size();
+    size_t taille_bloc = get_block_size();
     struct inode_block *ib_bloc = aligned_alloc(taille_bloc, taille_bloc);
     memset(ib_bloc, 0, taille_bloc);
-    ib_bloc -> info.type = INode;
+    ib_bloc->info.type = INode;
 
     /* Mise en place de la deuxième partie de la structure : inode_bloc_data */
     /* Avec tous les champs à 0 */
@@ -29,10 +33,10 @@ struct inode_bloc *initialisation_inode_bloc(uint32_t flags) {
 
     memset(ib_bloc->data.name, 0, sizeof(ib_bloc->data.name));
     memset(ib_bloc->data.addresses, -1, sizeof(ib_bloc->data.addresses));
-    ib_bloc->data.double_interaction_bloc_nb = -1;
+    ib_bloc->data.double_interaction_block_nb = -1;
     memset(ib_bloc->data.extension, 0, sizeof(ib_bloc->data.extension));
 
-    get_hash_of(&ib_bloc -> data, EFFECTIVE_BLOCK_SIZE, ib_bloc -> info.hash);
+    get_hash_of(&ib_bloc->data, EFFECTIVE_BLOCK_SIZE, ib_bloc->info.hash);
 
     return ib_bloc;
 }
@@ -49,7 +53,7 @@ int traduction_droit_ou_verrouillage(char *c){
 
 */
 
-int nom_inode_bloc(struct inode_bloc *inode, const char *nom) {
+int nom_inode_bloc(struct inode_block *inode, const char *nom) {
     /* Faire en sorte de sortir les '/' présent au début de la chaine */
     while (*nom == '/')
         nom++;

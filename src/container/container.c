@@ -2,7 +2,6 @@
 #include "../structures/bitmap_block.h"
 #include "../structures/block_info.h"
 #include "../structures/super_block.h"
-#include "../utils/int_utils.h"
 
 #include <errno.h>
 #include <fcntl.h>

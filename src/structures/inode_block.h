@@ -1,13 +1,9 @@
 #ifndef INODE_BLOCK_H
 #define INODE_BLOCK_H
 
-#include "block_info.h"
 #include "../utils/hash.h"
+#include "block_info.h"
 
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 #define INODE_NAME_LEN 256
 #define INODE_NB_ADDRESS 900
@@ -48,6 +44,6 @@ struct inode_block *initialisation_inode_bloc(uint32_t flags);
 /*
  * Modification du nom d'inode
  */
-int nom_inode_bloc(struct inode_bloc *i, const char *nom);
+int nom_inode_bloc(struct inode_block *i, const char *nom);
 
 #endif // INODE_BLOC_H
