@@ -9,28 +9,28 @@ struct inode_bloc *initialisation_inode_bloc(uint32_t flags) {
 
     /* Mise en place de la deuxième partie de la structure : inode_bloc_data */
     /* Avec tous les champs à 0 */
-    ib_bloc -> data.flags = flags;
+    ib_bloc->data.flags = flags;
     /*
-    
-    Si l'on prends la deuxième déclaraction, on aurait une instanciation de flags tel que : 
+
+    Si l'on prends la deuxième déclaraction, on aurait une instanciation de flags tel que :
 
     // Utilisation d'une fonction de traduction de droit ou verrouillage
     int d = traduction_droit_ou_verrouillage(droit);
     int v = traduction_droit_ou_verrouillage(verrouillage);
 
     On peut maintenant placer tout ça dans flags :
-    ib_bloc -> data.flags = (1 & 0x1) << 5 | (d & 0x3) << 3 | (v & 0x3) << 1 | (rep_ou_fichier & 0x1) 
-    
-    */
-    ib_bloc -> data.size = 0;
-    ib_bloc -> data.creation_date = 0;
-    ib_bloc -> data.last_access_date = 0;
-    ib_bloc -> data.last_modification_date = 0;
+    ib_bloc -> data.flags = (1 & 0x1) << 5 | (d & 0x3) << 3 | (v & 0x3) << 1 | (rep_ou_fichier & 0x1)
 
-    memset(ib_bloc -> data.name, 0, sizeof(ib_bloc -> data.name));
-    memset(ib_bloc -> data.addresses, -1, sizeof(ib_bloc -> data.addresses));
-    ib_bloc -> data.double_interaction_bloc_nb = -1;
-    memset(ib_bloc -> data.extension, 0, sizeof(ib_bloc -> data.extension));
+    */
+    ib_bloc->data.size = 0;
+    ib_bloc->data.creation_date = 0;
+    ib_bloc->data.last_access_date = 0;
+    ib_bloc->data.last_modification_date = 0;
+
+    memset(ib_bloc->data.name, 0, sizeof(ib_bloc->data.name));
+    memset(ib_bloc->data.addresses, -1, sizeof(ib_bloc->data.addresses));
+    ib_bloc->data.double_interaction_bloc_nb = -1;
+    memset(ib_bloc->data.extension, 0, sizeof(ib_bloc->data.extension));
 
     get_hash_of(&ib_bloc -> data, EFFECTIVE_BLOCK_SIZE, ib_bloc -> info.hash);
 
@@ -49,17 +49,18 @@ int traduction_droit_ou_verrouillage(char *c){
 
 */
 
-int nom_inode_bloc(struct inode_bloc *inode, const char *nom){
+int nom_inode_bloc(struct inode_bloc *inode, const char *nom) {
     /* Faire en sorte de sortir les '/' présent au début de la chaine */
-    while(*nom == '/') nom++;
+    while (*nom == '/')
+        nom++;
 
-    if(*nom == '\0') {
+    if (*nom == '\0') {
         perror("Nom d'inode vide !\n");
         return EXIT_FAILURE;
     }
 
     size_t taille = strlen(nom);
-    if(taille > 255){
+    if (taille > 255) {
         perror("Nom d'inode trop long !\n");
         return EXIT_FAILURE;
     }
@@ -71,8 +72,8 @@ int nom_inode_bloc(struct inode_bloc *inode, const char *nom){
         }
     }
 
-    memcpy(inode -> data.name, nom, taille);
-    memset(inode -> data.name + taille, 0, INODE_NAME_LEN - taille);
+    memcpy(inode->data.name, nom, taille);
+    memset(inode->data.name + taille, 0, INODE_NAME_LEN - taille);
 
     return EXIT_SUCCESS;
 }
