@@ -4,7 +4,6 @@
 #include "../utils/hash.h"
 #include "block_info.h"
 
-
 #define INODE_NAME_LEN 256
 #define INODE_NB_ADDRESS 900
 #define INODE_EXTENSION_SIZE 120
@@ -27,23 +26,22 @@ struct inode_block {
 };
 
 /*
- * Renvoie l'initialisation d'un bloc d'inode
+ * Returns the initialization of an inode block
  */
-struct inode_block *initialisation_inode_bloc(uint32_t flags);
-// struct inode_bloc *initialisation_inode_bloc(char *droit, char* verrouillage, int rep_ou_fichier);
+struct inode_block *get_init_inode_block(uint32_t flags);
 
 /*
- * Retourne le code selon le paramètre donné
- * 0 : ni lecture, ni écriture (donc "")
- * 1 : lecture (donc "r")
- * 2 : écriture (donc "w")
- * 3 : lecture et écriture (donc "rw")
+ * Returns the code according to the given parameter
+ * 0: neither read nor write (so "")
+ * 1: read (so "r")
+ * 2: write (so "w")
+ * 3: read and write (so "rw")
  */
-// int traduction_droit_ou_verrouillage(char *c);
+// int translate_right_or_lock(char *c);
 
 /*
- * Modification du nom d'inode
+ * Modify the inode name
  */
-int nom_inode_bloc(struct inode_block *i, const char *nom);
+int inode_block_name(struct inode_block *i, const char *name);
 
 #endif // INODE_BLOC_H
