@@ -10,7 +10,7 @@
 typedef enum type_block {
     Super = 1,
     BitMap = 2,
-    INode = 3,
+    Inode = 3,
     AllocableFree = 4,
     Data = 5,
     SimpleIndirection = 6,

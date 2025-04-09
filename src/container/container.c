@@ -1,20 +1,5 @@
 #include "container.h"
-#include "../structures/bitmap_block.h"
-#include "../structures/block_info.h"
-#include "../structures/super_block.h"
 
-#include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
-/**
- * Retourne le nombre de bitmaps à l'intérieur du système de fichier avec nb_blocks blocs
- */
 int32_t get_nb_bitmaps(int32_t nb_blocks) {
     return (nb_blocks + EFFECTIVE_BLOCK_SIZE * CHAR_BIT - 1) / (EFFECTIVE_BLOCK_SIZE * CHAR_BIT);
 }
@@ -69,7 +54,7 @@ int truncate_container(int fd, int32_t nb_blocks) {
 /**
  * Ecrit size init_block à place du conteneur au descripteur fd
  */
-int write_container_init_blocks(int fd, struct super_block *init_block, unsigned place, unsigned size) {
+int write_container_init_blocks(int fd, void *init_block, unsigned place, unsigned size) {
     size_t block_size = get_block_size();
 
     void *map = mmap(NULL, size * block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, place * block_size);
