@@ -33,16 +33,12 @@ struct inode_block {
 /*
  * Returns the initialization of an inode block
  */
-struct inode_block *init_free_inode_block();
+struct inode_block *get_init_free_inode_block();
 
 /*
- * Returns the code according to the given parameter
- * 0: neither read nor write (so "")
- * 1: read (so "r")
- * 2: write (so "w")
- * 3: read and write (so "rw")
+ * Retourne la valeur des flags corerspondant aux arguments
  */
-int translate_right_or_lock(char *c);
+uint32_t set_flags(int right_read, int right_write, int lock_read, int lock_write, int rep_or_file);
 
 /*
  * Modify the inode name
@@ -52,7 +48,7 @@ int change_name_file(struct inode_block *i, const char *name);
 /*
  * Mise en place d'un inode de fichier alloué
  */
-void set_init_inode_block(struct inode_block *i, char *right, char *lock, uint32_t date, int rep_or_file);
+int set_init_file_inode_block(struct inode_block *i, uint32_t flags, const char *name);
 
 /*
  * Mise en place des dates de dernier accès de l'inode

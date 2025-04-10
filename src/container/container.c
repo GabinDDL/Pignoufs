@@ -1,5 +1,8 @@
 #include "container.h"
 
+/**
+ * Retourne le nombre de bitmaps à l'intérieur du système de fichier avec nb_blocks blocs
+ */
 int32_t get_nb_bitmaps(int32_t nb_blocks) {
     return (nb_blocks + EFFECTIVE_BLOCK_SIZE * CHAR_BIT - 1) / (EFFECTIVE_BLOCK_SIZE * CHAR_BIT);
 }

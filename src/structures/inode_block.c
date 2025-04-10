@@ -1,50 +1,58 @@
 #include "inode_block.h"
 
-struct inode_block *init_free_inode_block() {
+struct inode_block *get_init_free_inode_block() {
     /* Setting up the first part of the structure: block_info */
     size_t block_size = get_block_size();
     struct inode_block *ib_block = aligned_alloc(block_size, block_size);
     memset(ib_block, 0, block_size);
-    ib_block->info.type = Inode;
+    ib_block->info.type = INode;
 
     /* Set up the second part of the structure: inode_block_data
      * with all fields set to 0 */
-
-    ib_block->data.flags = 0;
-    ib_block->data.size = 0;
-    ib_block->data.creation_date = 0;
-    ib_block->data.last_access_date = 0;
-    ib_block->data.last_modification_date = 0;
-
-    memset(ib_block->data.name, 0, sizeof(ib_block->data.name));
-    memset(ib_block->data.addresses, 0, sizeof(ib_block->data.addresses));
-    ib_block->data.double_interaction_block_nb = 0;
-    memset(ib_block->data.extension, 0, sizeof(ib_block->data.extension));
-
     get_hash_of(&ib_block->data, EFFECTIVE_BLOCK_SIZE, ib_block->info.hash);
 
     return ib_block;
 }
 
-void set_init_inode_block(struct inode_block *i, char *right, char *lock, uint32_t date, int rep_or_file) {
-    int d = translate_right_or_lock(right);
-    int v = translate_right_or_lock(lock);
+int set_init_file_inode_block(struct inode_block *i, uint32_t flags, const char *name) {
+    i->data.flags = flags;
 
-    i->data.flags = (1 & 0x1) << 5 | (d & 0x3) << 3 | (v & 0x3) << 1 | (rep_or_file & 0x1);
-    i->data.creation_date = date;
+    time_t t = time(NULL);
+    if (t == (time_t)-1) {
+        perror("Error when trying to set the creation date !\n");
+        return EXIT_FAILURE;
+    }
+
+    i->data.creation_date = (uint32_t)t;
+
+    change_name_file(i, name);
+
     memset(i->data.addresses, -1, sizeof(i->data.addresses));
     i->data.double_interaction_block_nb = -1;
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+
+    return EXIT_SUCCESS;
 }
 
-int translate_right_or_lock(char *c) {
-    if (strcmp(c, "rw") == 0)
-        return 3;
-    else if (strcmp(c, "r") == 0)
-        return 1;
-    else if (strcmp(c, "w") == 0)
-        return 2;
+uint32_t set_flags(int right_read, int right_write, int lock_read, int lock_write, int rep_or_file) {
+    int d = 0;
+    int l = 0;
+    if (right_read && right_write)
+        d = 3;
+    else if (right_read)
+        d = 1;
+    else if (right_write)
+        d = 2;
 
-    return 0;
+    if (lock_read && lock_write)
+        l = 3;
+    else if (lock_read)
+        l = 1;
+    else if (lock_write)
+        l = 2;
+
+    uint32_t res = (1 & 0x1) << 5 | (d & 0x3) << 3 | (l & 0x3) << 1 | (rep_or_file & 0x1);
+    return res;
 }
 
 int set_last_access_date_inode_block(struct inode_block *i) {
@@ -55,6 +63,8 @@ int set_last_access_date_inode_block(struct inode_block *i) {
     }
 
     i->data.last_access_date = (uint32_t)new_last_access_date;
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+
     return EXIT_SUCCESS;
 }
 
@@ -66,6 +76,8 @@ int set_last_modification_date_inode_block(struct inode_block *i) {
     }
 
     i->data.last_modification_date = (uint32_t)new_last_modification_date;
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+
     return EXIT_SUCCESS;
 }
 
@@ -94,7 +106,8 @@ int change_name_file(struct inode_block *inode, const char *name) {
     }
 
     for (size_t i = 0; i < size; i++) {
-        if (name[i] == '/' || name[i] == '\0') {
+        // verifier la presence des '/' selon si rep ou fichier ***
+        if (name[i] == '\0') {
             fprintf(stderr, "Invalid name!\n");
             return EXIT_FAILURE;
         }
@@ -102,8 +115,18 @@ int change_name_file(struct inode_block *inode, const char *name) {
 
     memcpy(inode->data.name, name, size);
     memset(inode->data.name + size, 0, INODE_NAME_LEN - size);
-
     get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
+
+    return EXIT_SUCCESS;
+}
+
+int set_rights_inode_block(struct inode_block *i, uint32_t flags) {
+    if (flags < 0) {
+        perror("Given flags non valide !\n");
+        return EXIT_FAILURE;
+    }
+    i->data.flags = flags;
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 
     return EXIT_SUCCESS;
 }
