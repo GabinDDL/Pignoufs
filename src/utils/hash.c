@@ -7,7 +7,7 @@ void get_hash_of(void *to_hash, size_t size, unsigned char hash[SHA_DIGEST_LENGT
 }
 
 void print_hash(unsigned char hash[SHA_DIGEST_LENGTH]) {
-    // Hexa print
+    // Affichage de l'hexa
     for (int i = 0; i < SHA_DIGEST_LENGTH; i++) {
         printf("%02x", (unsigned int)hash[i]);
     }

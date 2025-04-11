@@ -26,15 +26,15 @@ struct bitmap_block **get_init_bitmaps_blocks_with_bitmaps(int32_t nb_bitmaps) {
     for (unsigned i = 0; i < bitmaps_len; i++) {
         bm_blocks[i]->info.type = BitMap;
         if (tmp_non_free_blocks >= nb_blocks_per_bitmap) {
-            tmp_non_free_blocks -= nb_blocks_per_bitmap; // All blocks of the bitmap aren't free
+            tmp_non_free_blocks -= nb_blocks_per_bitmap; // Tout les blocs du bitmap ne sont pas libre
         } else {
             size_t non_free_blocks_remaining = tmp_non_free_blocks % CHAR_BIT;
             memset(bm_blocks[i]->data.blocks + (tmp_non_free_blocks / CHAR_BIT),
-                   (1 << (CHAR_BIT - non_free_blocks_remaining)) - 1, 1); // We fill the transition byte
+                   (1 << (CHAR_BIT - non_free_blocks_remaining)) - 1, 1); // On remplit l'octet de transition
             tmp_non_free_blocks = 0;
             memset(bm_blocks[i]->data.blocks + (tmp_non_free_blocks / CHAR_BIT) + 1, 0xFF,
                    MAX(EFFECTIVE_BLOCK_SIZE - (tmp_non_free_blocks / CHAR_BIT) - 1,
-                       0)); // We fill the other bytes with free allocated id
+                       0)); // On remplit les autres octets pour des blocs libres
         }
         get_hash_of(&bm_blocks[i]->data, EFFECTIVE_BLOCK_SIZE, bm_blocks[i]->info.hash);
     }
@@ -47,7 +47,7 @@ struct bitmap_block *get_init_free_bitmap_block() {
     memset(bm_block, 0, block_size);
     bm_block->info.type = BitMap;
 
-    memset(bm_block->data.blocks, 0xFF, EFFECTIVE_BLOCK_SIZE); // All blocks are free allocated
+    memset(bm_block->data.blocks, 0xFF, EFFECTIVE_BLOCK_SIZE); // Tout les blocs sont non alloués et libres
 
     get_hash_of(&bm_block->data, EFFECTIVE_BLOCK_SIZE, bm_block->info.hash);
     return bm_block;
@@ -57,15 +57,16 @@ void fill_unused_blocks_of_bitmap(struct bitmap_block *bitmap_block, int32_t nb_
     if (bitmap_block == NULL) {
         return;
     }
-    int32_t last_blocks = nb_blocks % get_nb_blocks_per_bitmap(); // Number of blocks of last bitmaps
+    int32_t last_blocks = nb_blocks % get_nb_blocks_per_bitmap(); // Nombre de blocs du dernier bitmap
     if (last_blocks == 0) {
         return;
     }
     size_t id_transition_octet = last_blocks / CHAR_BIT;
     uint8_t mask = ((1 << (last_blocks % CHAR_BIT)) - 1)
-                   << (CHAR_BIT - (last_blocks % CHAR_BIT)); // To mask unused blocks at the transition
+                   << (CHAR_BIT - (last_blocks % CHAR_BIT)); // Pour masquer les blocs inutilisés de transition
     memset(bitmap_block->data.blocks + id_transition_octet, bitmap_block->data.blocks[id_transition_octet] & mask,
-           1); // Replace the transition byte
+           1); // Remplace l'octet de transition
     memset(bitmap_block->data.blocks + id_transition_octet + 1, 0,
-           MAX(0, ((get_nb_blocks_per_bitmap() - last_blocks) / CHAR_BIT))); // Change every last unused blocks by 0
+           MAX(0, ((get_nb_blocks_per_bitmap() - last_blocks) /
+                   CHAR_BIT))); // Change tout les dernier blocs inutilisés par 0
 }
