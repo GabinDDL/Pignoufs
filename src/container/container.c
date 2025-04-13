@@ -1,17 +1,4 @@
 #include "container.h"
-#include "../structures/bitmap_block.h"
-#include "../structures/block_info.h"
-#include "../structures/super_block.h"
-#include "../utils/int_utils.h"
-
-#include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/mman.h>
-#include <unistd.h>
 
 /**
  * Retourne le nombre de bitmaps à l'intérieur du système de fichier avec nb_blocks blocs
@@ -70,7 +57,7 @@ int truncate_container(int fd, int32_t nb_blocks) {
 /**
  * Ecrit size init_block à place du conteneur au descripteur fd
  */
-int write_container_init_blocks(int fd, struct super_block *init_block, unsigned place, unsigned size) {
+int write_container_init_blocks(int fd, void *init_block, unsigned place, unsigned size) {
     size_t block_size = get_block_size();
 
     void *map = mmap(NULL, size * block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, place * block_size);
@@ -154,6 +141,18 @@ int init_bitmap_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps) {
     return EXIT_SUCCESS;
 }
 
+int init_inode_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes) {
+    struct inode_block *ip = get_init_free_inode_block();
+    if (write_container_init_blocks(fd, ip, 1 + nb_bitmaps, nb_inodes) ==
+        EXIT_FAILURE) { // Placer après le superblock et les bitmaps
+        fprintf(stderr, "Error while writing inode blocks for %d descritor.\n", fd);
+        free(ip);
+        return EXIT_FAILURE;
+    }
+    free(ip);
+    return EXIT_SUCCESS;
+}
+
 /**
  * Initialise tout les blocs avec comme descripteur de conteneur fd
  */
@@ -164,7 +163,9 @@ int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t
     if (init_bitmap_blocks(fd, nb_blocks, nb_bitmaps) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
-    // TODO Init nb_inodes
+    if (init_inode_blocks(fd, nb_bitmaps, nb_inodes) == EXIT_FAILURE) {
+        return EXIT_FAILURE;
+    }
     // TODO Init nb_allocables
     perror("TODO Init blocks");
     return EXIT_FAILURE;
