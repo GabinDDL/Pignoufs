@@ -4,6 +4,7 @@
 #include "../utils/hash.h"
 #include "block_info.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,14 +32,14 @@ struct inode_block {
 };
 
 /*
- * Returns the initialization of an inode block
+ * Retourne la valeur d'initialisation d'un bloc d'inode libre
  */
 struct inode_block *get_init_free_inode_block();
 
 /*
- * Retourne la valeur des flags corerspondant aux arguments
+ * Retourne la valeur des flags correspondant aux arguments
  */
-uint32_t set_flags(int right_read, int right_write, int lock_read, int lock_write, int rep_or_file);
+uint32_t get_flags(bool right_read, bool right_write, bool lock_read, bool lock_write, bool is_file);
 
 /*
  * Modify the inode name
@@ -59,5 +60,15 @@ int set_last_access_date_inode_block(struct inode_block *i);
  * Mise en place des dates de dernier modification de l'inode
  */
 int set_last_modification_date_inode_block(struct inode_block *i);
+
+/*
+ * Change le nom du fichier du blocs si il a le bon format
+ */
+int change_name_file(struct inode_block *inode, const char *name);
+
+/*
+ * Change les flags du bloc
+ */
+int set_flags_inode_block(struct inode_block *i, uint32_t flags);
 
 #endif // INODE_BLOC_H

@@ -25,7 +25,9 @@ int set_init_file_inode_block(struct inode_block *i, uint32_t flags, const char 
 
     i->data.creation_date = (uint32_t)t;
 
-    change_name_file(i, name);
+    if (change_name_file(i, name) == EXIT_FAILURE) {
+        return EXIT_FAILURE;
+    }
 
     memset(i->data.addresses, -1, sizeof(i->data.addresses));
     i->data.double_interaction_block_nb = -1;
@@ -34,24 +36,31 @@ int set_init_file_inode_block(struct inode_block *i, uint32_t flags, const char 
     return EXIT_SUCCESS;
 }
 
-uint32_t set_flags(int right_read, int right_write, int lock_read, int lock_write, int rep_or_file) {
+uint32_t get_flags(bool right_read, bool right_write, bool lock_read, bool lock_write, bool is_file) {
     int d = 0;
     int l = 0;
+    int f = 0;
+    int nbbit_in_int = 32;
     if (right_read && right_write)
         d = 3;
-    else if (right_read)
-        d = 1;
     else if (right_write)
+        d = 1;
+    else if (right_read)
         d = 2;
 
     if (lock_read && lock_write)
         l = 3;
-    else if (lock_read)
-        l = 1;
     else if (lock_write)
+        l = 1;
+    else if (lock_read)
         l = 2;
 
-    uint32_t res = (1 & 0x1) << 5 | (d & 0x3) << 3 | (l & 0x3) << 1 | (rep_or_file & 0x1);
+    if (!is_file) {
+        is_file = 1;
+    }
+
+    uint32_t res =
+        (1 << (nbbit_in_int - 1)) | (d << (nbbit_in_int - 3)) | (l << (nbbit_in_int - 5)) | (f << (nbbit_in_int - 6));
     return res;
 }
 
@@ -71,7 +80,7 @@ int set_last_access_date_inode_block(struct inode_block *i) {
 int set_last_modification_date_inode_block(struct inode_block *i) {
     time_t new_last_modification_date = time(NULL);
     if (new_last_modification_date == (time_t)-1) {
-        perror("Error when trying to set the last access date of an inode !\n");
+        perror("Error when trying to set the last modification date of an inode !\n");
         return EXIT_FAILURE;
     }
 
@@ -84,7 +93,7 @@ int set_last_modification_date_inode_block(struct inode_block *i) {
 int change_name_file(struct inode_block *inode, const char *name) {
     int tmp = 0;
     /* Remove the '/' at the beginning of the string */
-    while (*name == '/')
+    while ((*name == '/') && tmp < 3)
         tmp++;
 
     if (tmp != 2) {
@@ -107,22 +116,26 @@ int change_name_file(struct inode_block *inode, const char *name) {
 
     for (size_t i = 0; i < size; i++) {
         // verifier la presence des '/' selon si rep ou fichier ***
-        if (name[i] == '\0') {
-            fprintf(stderr, "Invalid name!\n");
+        if (name[i] == '/') {
+            fprintf(stderr, "TODO Repository!\n");
             return EXIT_FAILURE;
         }
     }
-
-    memcpy(inode->data.name, name, size);
-    memset(inode->data.name + size, 0, INODE_NAME_LEN - size);
+    memcpy(inode->data.name, name, size + 1);
     get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
 
     return EXIT_SUCCESS;
 }
 
-int set_rights_inode_block(struct inode_block *i, uint32_t flags) {
-    if (flags < 0) {
-        perror("Given flags non valide !\n");
+int set_flags_inode_block(struct inode_block *i, uint32_t flags) {
+    if (flags > 0) {
+        perror("Flags donnés non valides : l'existence du fichier a été changé\n");
+        return EXIT_FAILURE;
+    }
+    int nbbit_in_int = 32;
+    int mask = 1 << (nbbit_in_int - 6);
+    if ((flags & mask) != (i->data.flags & mask)) {
+        perror("Flags donnés non valides : le format de l'inode a été changé\n");
         return EXIT_FAILURE;
     }
     i->data.flags = flags;
