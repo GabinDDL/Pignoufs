@@ -23,7 +23,8 @@ struct super_block {
 };
 
 /**
- * Returns the initialization super block value
+ * Retourne la valeur initiale d'un superblock, considérant son nombre de blocs totales, son nombre de inode_block et de
+ * address_block
  */
 struct super_block *get_init_super_block(int32_t nb_b, int32_t nb_i, int32_t nb_a);
 

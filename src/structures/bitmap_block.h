@@ -14,22 +14,22 @@ struct bitmap_block {
 };
 
 /**
- * Returns the number of blocks that a bitmap can reference
+ * Retourne le nombre de blocs qu'un bitmap peut référencer
  */
 size_t get_nb_blocks_per_bitmap();
 
 /**
- * Returns first init bitmaps with super bloc and bitmaps counted
+ * Retourne les premiers bitmaps avec le superblock et les bitmaps comptées
  */
 struct bitmap_block **get_init_bitmaps_blocks_with_bitmaps(int32_t nb_bitmaps);
 
 /**
- * Returns init bitmap with only free allocated blocks inside
+ * Retourne le bitmap d'initialisation avec seulement des allocated_blocks libre à l'intérieur
  */
 struct bitmap_block *get_init_free_bitmap_block();
 
 /**
- * Fills the unused end of bitmap with 0.
+ * Remplie la fin du bitmap avec les 0 des blocks non utilisés, considérant le nombre de blocks totals
  */
 void fill_unused_blocks_of_bitmap(struct bitmap_block *bitmap_bloc, int32_t nb_blocks);
 

@@ -14,25 +14,25 @@
 #include <unistd.h>
 
 /**
- * Returns the number of bitmaps inside a file system with nb_blocks blocks
+ * Retourne le nombre de bitmaps à l'intérieur du système de fichier avec nb_blocks blocs
  */
 int32_t get_nb_bitmaps(int32_t nb_blocks) {
     return (nb_blocks + EFFECTIVE_BLOCK_SIZE * CHAR_BIT - 1) / (EFFECTIVE_BLOCK_SIZE * CHAR_BIT);
 }
 
 /**
- * Returns the number of blocks considering numbers of superbloc, bitmap, inode and allocable blocks.
- *
+ * Retourne le nombre de blocs considérant le nombre d'inodes et de blocs allouables pour calculer
+ * le nombre totals de blocs avec en plus le superblock et les bitmaps
  */
 int32_t get_nb_blocks(int32_t nb_inodes, int32_t nb_allocables) {
-    int32_t estimate_nbb = nb_inodes + nb_allocables + 1; // 1 for superbloc
+    int32_t estimate_nbb = nb_inodes + nb_allocables + 1; // 1 pour le superblock
 
-    while (1) { // Loop to compute nb_bitmaps and new nbb
+    while (1) { // Boucle pour calculer le nombre de bitmaps et le nouveau nombre de blocs
         int32_t nb_bitmaps = get_nb_bitmaps(estimate_nbb);
 
         int32_t new_nbb = 1 + nb_inodes + nb_allocables + nb_bitmaps;
 
-        if (new_nbb == estimate_nbb) { // The system needs more bitmaps for bitmaps
+        if (new_nbb == estimate_nbb) { // Le système a besoin de plus de bitmaps en comptant les bitmaps en plus
             break;
         }
         estimate_nbb = new_nbb;
@@ -41,10 +41,10 @@ int32_t get_nb_blocks(int32_t nb_inodes, int32_t nb_allocables) {
 }
 
 /**
- * Create a container to the path which shouldn't already exist
+ * Crée un conteneur au chemin qui ne devrait pas déjà exister
  */
 int create_container(char *path) {
-    int fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0600); // Only the user can access to the container
+    int fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0600); // Seulement l'utilisateur peut accéder au conteneur
 
     if (fd < 0) {
         if (errno == EEXIST) {
@@ -57,7 +57,7 @@ int create_container(char *path) {
 }
 
 /**
- * Truncate the container with the number of blocks which should be inside it
+ * Tronque le conteneur avec le nombre de blocs qui devrait être à l'intérieur
  */
 int truncate_container(int fd, int32_t nb_blocks) {
     if (ftruncate(fd, nb_blocks * (EFFECTIVE_BLOCK_SIZE + sizeof(struct block_info))) < 0) {
@@ -68,7 +68,7 @@ int truncate_container(int fd, int32_t nb_blocks) {
 }
 
 /**
- * Write size init_block at place of the container fd
+ * Ecrit size init_block à place du conteneur au descripteur fd
  */
 int write_container_init_blocks(int fd, struct super_block *init_block, unsigned place, unsigned size) {
     size_t block_size = get_block_size();
@@ -90,7 +90,7 @@ int write_container_init_blocks(int fd, struct super_block *init_block, unsigned
 }
 
 /**
- * Init the superblock of fd container
+ * Initialise le superblock pour un descripteur du conteneur
  */
 int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_allocables) {
     struct super_block *sp = get_init_super_block(nb_blocks, nb_inodes, nb_allocables);
@@ -104,30 +104,30 @@ int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_all
 }
 
 /**
- * Init every bitmap blocks of fd container
+ * Initialise tout les bitmaps pour un descripteur de conteneur
  */
 int init_bitmap_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps) {
     size_t block_size = get_block_size();
     void *map = mmap(NULL, nb_bitmaps * block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
-                     block_size); // Projection on every bitmaps
+                     block_size); // Projection sur tout les bitmaps
 
     if (map == MAP_FAILED) {
         fprintf(stderr, "Error while projecting %d descriptor to write blocks.\n", fd);
         return EXIT_FAILURE;
     }
 
-    struct bitmap_block **first_bitmaps =
-        get_init_bitmaps_blocks_with_bitmaps(nb_bitmaps);            // List of first bitmaps (with no free blocks)
-    struct bitmap_block *free_bitmap = get_init_free_bitmap_block(); // Init blocks for free allocated blocks
+    struct bitmap_block **first_bitmaps = get_init_bitmaps_blocks_with_bitmaps(
+        nb_bitmaps); // List of first bitmaps (with no free blocks) List des premiers bitmaps (sans les blocs libres)
+    struct bitmap_block *free_bitmap = get_init_free_bitmap_block(); // Bloc d'initialisation pour les blocs non alloués
 
     size_t nb_blocks_per_bitmap = get_nb_blocks_per_bitmap();
     size_t first_bitmaps_len = (nb_bitmaps + nb_blocks_per_bitmap) / (nb_blocks_per_bitmap);
 
     unsigned nb_bitmaps_remaining = nb_bitmaps;
 
-    // First we fill first bitmaps
+    // Premièrement on remplit les premiers bitmaps
     for (unsigned i = 0; i < first_bitmaps_len; i++) {
-        if (nb_bitmaps_remaining == 1) { // If it is the last
+        if (nb_bitmaps_remaining == 1) { // Si c'est le dernier
             fill_unused_blocks_of_bitmap(first_bitmaps[i], nb_blocks);
         }
         memcpy(map + i * block_size, first_bitmaps[i], block_size);
@@ -135,9 +135,9 @@ int init_bitmap_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps) {
         nb_bitmaps_remaining--;
     }
 
-    // Then we fill the other bitmaps
+    // Puis on remplit les autres bitmaps
     for (unsigned i = first_bitmaps_len; i < nb_bitmaps; i++) {
-        if (nb_bitmaps_remaining == 1) { // If it is the last
+        if (nb_bitmaps_remaining == 1) { // Si c'est le dernier
             fill_unused_blocks_of_bitmap(free_bitmap, nb_blocks);
         }
         memcpy(map + i * block_size, free_bitmap, block_size);
@@ -155,7 +155,7 @@ int init_bitmap_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps) {
 }
 
 /**
- * Initialize every blocks of fd container
+ * Initialise tout les blocs avec comme descripteur de conteneur fd
  */
 int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocables) {
     if (init_superblock(fd, nb_blocks, nb_inodes, nb_allocables) == EXIT_FAILURE) {
@@ -170,9 +170,6 @@ int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t
     return EXIT_FAILURE;
 }
 
-/**
- * Initialize container in regular file at path, with the number of inode and allocable blocks
- */
 int init_container(char *path, int32_t nb_inodes, int32_t nb_allocables) {
     if (nb_inodes < 0 || nb_allocables < 0) {
         fprintf(stderr, "Values of inodes or allocables should not be negatives");
