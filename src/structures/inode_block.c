@@ -24,6 +24,8 @@ int set_init_file_inode_block(struct inode_block *i, uint32_t flags, const char 
     }
 
     i->data.creation_date = (uint32_t)t;
+    i->data.last_access_date = (uint32_t)t;
+    i->data.last_modification_date = (uint32_t)t;
 
     if (change_name_file(i, name) == EXIT_FAILURE) {
         return EXIT_FAILURE;
