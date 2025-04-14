@@ -3,7 +3,7 @@ CFLAGS=-Wall
 LIBFLAGS=-lssl -lcrypto
 
 MAIN=main
-EXEC=main.exe
+EXEC=pignoufs.exe
 TEST=test.exe
 CINTA=cinta.exe
 UTILITARY=utilitary.exe
