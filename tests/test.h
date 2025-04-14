@@ -7,5 +7,6 @@ test_info *test_address_block();
 test_info *test_bitmap_block();
 test_info *test_inode_block();
 test_info *test_super_block();
+test_info *test_command_parser();
 
 #endif // TEST_H
