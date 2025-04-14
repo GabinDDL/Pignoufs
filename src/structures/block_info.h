@@ -1,8 +1,8 @@
-#include <openssl/sha.h>
-#include <stdint.h>
-
 #ifndef BLOCK_H
 #define BLOCK_H
+
+#include <openssl/sha.h>
+#include <stdint.h>
 
 #define EFFECTIVE_BLOCK_SIZE 4000
 #define OTHER_DATA_SIZE 72
