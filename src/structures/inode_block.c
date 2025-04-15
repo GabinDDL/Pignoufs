@@ -1,14 +1,14 @@
 #include "inode_block.h"
 
 struct inode_block *get_init_free_inode_block() {
-    /* Setting up the first part of the structure: block_info */
+    /* Mise en place de la première partie de la structure : block_info */
     size_t block_size = get_block_size();
     struct inode_block *ib_block = aligned_alloc(block_size, block_size);
     memset(ib_block, 0, block_size);
     ib_block->info.type = INode;
 
-    /* Set up the second part of the structure: inode_block_data
-     * with all fields set to 0 */
+    /* Mise en place de la deuxième partie de la structure : inode_block_data
+     * avec tout les champs à 0 */
     get_hash_of(&ib_block->data, EFFECTIVE_BLOCK_SIZE, ib_block->info.hash);
 
     return ib_block;
@@ -94,7 +94,7 @@ int set_last_modification_date_inode_block(struct inode_block *i) {
 
 int change_name_file(struct inode_block *inode, const char *name) {
     int tmp = 0;
-    /* Remove the '/' at the beginning of the string */
+    /* Suppression des '/' au début de la chaîne de charactère */
     while ((*name == '/') && tmp < 3)
         tmp++;
 

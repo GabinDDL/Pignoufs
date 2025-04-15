@@ -103,8 +103,8 @@ int init_bitmap_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps) {
         return EXIT_FAILURE;
     }
 
-    struct bitmap_block **first_bitmaps = get_init_bitmaps_blocks_with_bitmaps(
-        nb_bitmaps); // List of first bitmaps (with no free blocks) List des premiers bitmaps (sans les blocs libres)
+    struct bitmap_block **first_bitmaps =
+        get_init_bitmaps_blocks_with_bitmaps(nb_bitmaps); // Liste des premiers bitmaps (sans les blocs libres)
     struct bitmap_block *free_bitmap = get_init_free_bitmap_block(); // Bloc d'initialisation pour les blocs non alloués
 
     size_t nb_blocks_per_bitmap = get_nb_blocks_per_bitmap();
@@ -153,8 +153,8 @@ int init_inode_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes) {
     return EXIT_SUCCESS;
 }
 
-int init_address_block(int fd, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_address_blocs) {
-    struct address_block *ab = get_init_free_address_block();
+int init_address_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_address_blocs) {
+    struct address_block *ab = get_init_free_allocated_block();
     if (write_container_init_blocks(fd, ab, 1 + nb_bitmaps + nb_inodes, nb_address_blocs) == EXIT_FAILURE) {
         fprintf(stderr, "Error while writing address blocks for %d descritor.\n", fd);
         free(ab);
@@ -178,7 +178,9 @@ int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t
     if (init_inode_blocks(fd, nb_bitmaps, nb_inodes) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
-    // TODO Init nb_allocables
+    if (init_address_blocks(fd, nb_bitmaps, nb_inodes, nb_allocables) == EXIT_FAILURE) {
+        return EXIT_FAILURE;
+    }
     perror("TODO Init blocks");
     return EXIT_FAILURE;
 }

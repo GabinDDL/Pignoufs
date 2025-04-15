@@ -1,7 +1,9 @@
 #ifndef ADDRESS_BLOCK_H
 #define ADDRESS_BLOCK_H
 
+#include "../utils/hash.h"
 #include "block_info.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -22,19 +24,19 @@ struct address_block {
 /*
  * Retourne la valeur d'initialisation d'un bloc d'address libre
  */
-struct address_block *get_init_free_address_block();
+struct address_block *get_init_free_allocated_block();
 /*
  * Transforme le bloc d'allocation libre en data
  */
-int set_init_data_block(struct address_block *a);
+void set_init_data_block(struct address_block *a);
 /*
  * Transforme le bloc d'allocation libre en allocation simple
  */
-int set_init_simple_indirection_bloc(struct address_block *a);
+void set_init_simple_indirection_bloc(struct address_block *a);
 /*
  * Transforme le bloc d'allocation libre en allocation double
  */
-int set_init_double_indirection_bloc(struct address_block *a);
+void set_init_double_indirection_bloc(struct address_block *a);
 /*
  * Mise en place d'une adresse à l'indice index
  */
