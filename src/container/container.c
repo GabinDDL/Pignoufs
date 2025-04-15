@@ -153,6 +153,18 @@ int init_inode_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes) {
     return EXIT_SUCCESS;
 }
 
+int init_address_block(int fd, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_address_blocs) {
+    struct address_block *ab = get_init_free_address_block();
+    if(write_container_init(fd, ab, 1 + nb_bitmaps + nb_inodes, nb_address_blocs) == EXIT_FAILURE){
+        fprintf(stderr, "Error while writing address blocks for %d descritor.\n", fd);
+        free(ab);
+        return EXIT_FAILURE;
+    }
+
+    free(ab);
+    return EXIT_SUCCESS;
+}
+
 /**
  * Initialise tout les blocs avec comme descripteur de conteneur fd
  */
