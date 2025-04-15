@@ -1,11 +1,14 @@
-#include "container/container.h"
-#include <stdio.h>
 #include <stdlib.h>
 
+#include "run/command_parser.h"
+#include "run/command_runner.h"
+
 int main(int argc, char *argv[]) {
-    if (argc != 4) {
-        perror("Error with the number of arguments.");
+    struct command *command = parse_command(argc, argv);
+    if (command == NULL) {
         return EXIT_FAILURE;
     }
-    return init_container(argv[1], atoi(argv[2]), atoi(argv[3]));
+    int res_run = run_command(command);
+    free_command(command);
+    return res_run;
 }

@@ -1,0 +1,46 @@
+#include "help.h"
+
+/**
+ * Print l'aide des commandes de pignoufs
+ */
+void print_help() {
+    printf("\033[1m*- COMMANDS HELP -*\033[0m\n\n\n");
+    printf("- \033[1mTODO mkfs fsname nb_i nb_a\033[0m : creates a new file system, stored in the container (regular "
+           "file) "
+           "fsname with nb i inodes (all empty) and nb a allocatable blocks (also all empty).\n\n");
+    printf("- \033[1mTODO ls fsname\033[0m : displays the name of all files stored in the filesystem "
+           "\033[1mfsname\033[0m displays more details with \033[1m-l\033[0m as arguments, and sorts with "
+           "\033[1m-t\033[0m.\n\n");
+    printf("- \033[1mTODO df fsname\033[0m : displays the number of free 4kio blocks.\n\n");
+    printf(
+        "- \033[1mTODO cp fsname file1 file2\033[0m : makes internal copies, or between the machine's file system "
+        "and pignoufs. A pignoufs name will always be preceded by a double slash (/). If no named file exists for the "
+        "file to which the information is to be copied, a new file is created. Otherwise, it is overwritten.\n\n");
+    printf("- \033[1mTODO rm fsname file\033[0m : deletes the file named \033[1mfile\033[0m if it exists.\n\n");
+    printf("- \033[1mTODO lock fsname //file (r or w)\033[0m : attempts to lock the file named \033[1m//file\033[0m, "
+           "in read and write mode respectively, without doing anything else and without releasing the lock until by "
+           "pressing a keyboard key..\n\n");
+    printf("- \033[1mTODO chmod fsname file\033[0m : sets rights to read, \033[1m-r\033[0m removes them, and "
+           "\033[1m+w\033[0m \033[1m-w\033[0m for writing.\n\n");
+    printf("- \033[1mTODO cat fsname //file\033[0m : displays the file named \033[1m//file\033[0m on standard "
+           "output.\n\n");
+    printf("- \033[1mTODO input fsname //file\033[0m : reads the standard input and writes it to the file named "
+           "\033[1m//file\033[0m, overwriting it if necessary.\n\n");
+    printf("- \033[1mTODO add fsname file1 //file2\033[0m : adds the regular file \033[1mfile1\033[0m to the queue of "
+           "the file \033[1mfile2\033[0m "
+           "in the fsname file system, just as \033[1mcat file1 >> file2\033[0m would between two regular files.\n\n");
+    printf("- \033[1mTODO addinput fsname //file\033[0m : reads the standard input and writes it to the file named "
+           "\033[1m//file\033[0m, just as \033[1mcat - >> file\033[0m would to a regular file.\n\n");
+    printf("- \033[1mTODO fsck fsname\033[0m : checks if the file system is valid: if the magic number is valid, if "
+           "the hashes of all blocks are valid and if the inodes and blocks declared free or allocated in the bitmap "
+           "are valid.\n\n");
+}
+
+int help_cmd(struct command *command) {
+    if (command->command_type != Help) {
+        perror("Help run the wrong command");
+        return EXIT_FAILURE;
+    }
+    print_help();
+    return EXIT_SUCCESS;
+}

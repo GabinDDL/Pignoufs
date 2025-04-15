@@ -3,7 +3,7 @@ CFLAGS=-Wall
 LIBFLAGS=-lssl -lcrypto
 
 MAIN=main
-EXEC=main.exe
+EXEC=pignoufs.exe
 TEST=test.exe
 CINTA=cinta.exe
 UTILITARY=utilitary.exe
@@ -14,6 +14,8 @@ SRCDIR=src
 SRCOBJDIR=$(OBJDIR)/$(SRCDIR)
 SRCOBJSTRUCTURESDIR=$(SRCOBJDIR)/structures
 SRCOBJCONTAINERSDIR=$(SRCOBJDIR)/container
+SRCOBJCOMMANDDIR=$(SRCOBJDIR)/command
+SRCOBJRUNDIR=$(SRCOBJDIR)/run
 SRCOBJUTILSDIR=$(SRCOBJDIR)/utils
 
 TESTDIR=tests
@@ -50,6 +52,8 @@ $(shell mkdir -p $(UTILITARIESOBJDIR))
 
 $(shell mkdir -p $(SRCOBJSTRUCTURESDIR))
 $(shell mkdir -p $(SRCOBJCONTAINERSDIR))
+$(shell mkdir -p $(SRCOBJCOMMANDDIR))
+$(shell mkdir -p $(SRCOBJRUNDIR))
 $(shell mkdir -p $(SRCOBJUTILSDIR))
 
 
