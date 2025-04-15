@@ -2,10 +2,10 @@
 #define ADDRESS_BLOCK_H
 
 #include "block_info.h"
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdint.h>
-#include <stdbool.h>
 
 #define ADDRESS_BLOCK_LEN 1000
 

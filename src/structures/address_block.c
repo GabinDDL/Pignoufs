@@ -32,7 +32,8 @@ int set_init_double_indirection_bloc(struct address_block *a) {
 }
 
 bool set_address_at(struct address_block *a, size_t index, int addr) {
-    if (index >= ADDRESS_BLOCK_LEN) return false;
+    if (index >= ADDRESS_BLOCK_LEN)
+        return false;
 
     a->data.address[index] = addr;
     return true;
@@ -40,7 +41,8 @@ bool set_address_at(struct address_block *a, size_t index, int addr) {
 
 int find_free_address(struct address_block *block) {
     for (int i = 0; i < ADDRESS_BLOCK_LEN; i++) {
-        if (block->data.address[i] == -1) return i;
+        if (block->data.address[i] == -1)
+            return i;
     }
 
     return EXIT_FAILURE;
