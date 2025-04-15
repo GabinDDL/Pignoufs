@@ -83,6 +83,7 @@ void test_parse_command_with_unknown_command(test_info *info) {
     CINTA_ASSERT_INT(command->nb_args, 0, info);
     CINTA_ASSERT_NULL(command->args, info);
     CINTA_ASSERT_NULL(command->container_path, info);
+    free_command(command);
 }
 
 void test_parse_command_with_few_args(test_info *info) {
