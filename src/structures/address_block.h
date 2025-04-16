@@ -22,7 +22,7 @@ struct address_block {
 };
 
 /*
- * Retourne la valeur d'initialisation d'un bloc d'address libre
+ * Retourne la valeur d'initialisation d'un bloc libre
  */
 struct address_block *get_init_free_allocated_block();
 /*
