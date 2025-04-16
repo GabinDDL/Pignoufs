@@ -1,6 +1,7 @@
 #ifndef CONTAINER_H
 #define CONTAINER_H
 
+#include "../structures/address_block.h"
 #include "../structures/bitmap_block.h"
 #include "../structures/block_info.h"
 #include "../structures/inode_block.h"

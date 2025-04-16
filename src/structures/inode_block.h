@@ -42,7 +42,7 @@ struct inode_block *get_init_free_inode_block();
 uint32_t get_flags(bool right_read, bool right_write, bool lock_read, bool lock_write, bool is_file);
 
 /*
- * Modify the inode name
+ * Modifie le nom de l'inode
  */
 int change_name_file(struct inode_block *i, const char *name);
 
