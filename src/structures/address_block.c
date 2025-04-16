@@ -30,12 +30,12 @@ void set_init_double_indirection_bloc(struct address_block *a) {
     get_hash_of(&a->data, EFFECTIVE_BLOCK_SIZE, a->info.hash);
 }
 
-bool set_address_at(struct address_block *a, size_t index, int addr) {
+int set_address_at(struct address_block *a, size_t index, int addr) {
     if (index >= ADDRESS_BLOCK_LEN)
-        return false;
+        return EXIT_FAILURE;
 
     a->data.address[index] = addr;
-    return true;
+    return EXIT_SUCCESS;
 }
 
 int find_free_address(struct address_block *block) {

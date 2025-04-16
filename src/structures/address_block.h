@@ -40,7 +40,7 @@ void set_init_double_indirection_bloc(struct address_block *a);
 /*
  * Mise en place d'une adresse à l'indice index
  */
-bool set_address_at(struct address_block *a, size_t index, int addr);
+int set_address_at(struct address_block *a, size_t index, int addr);
 /*
  * Recherche d'une addresse libre dans le bloc d'addresse
  */
