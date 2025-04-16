@@ -35,6 +35,7 @@ int set_address_at(struct address_block *a, size_t index, int addr) {
         return EXIT_FAILURE;
 
     a->data.address[index] = addr;
+    get_hash_of(&a->data, EFFECTIVE_BLOCK_SIZE, a->info.hash);
     return EXIT_SUCCESS;
 }
 
