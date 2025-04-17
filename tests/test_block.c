@@ -11,6 +11,6 @@ test_info *test_block() {
     return cinta_run_cases("Block tests", cases, NB_CASES);
 }
 
-void test_size_inode_block(test_info *info) {
+void test_size_block(test_info *info) {
     CINTA_ASSERT_INT(sizeof(struct block), sizeof(struct block_info) + EFFECTIVE_BLOCK_SIZE, info);
 }
