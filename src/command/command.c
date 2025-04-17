@@ -13,7 +13,6 @@ struct command *init_command(COMMAND_TYPE ctype, char *container_path, size_t nb
     }
     command->command_type = ctype;
     if (ctype == Help || ctype == Unknown) { // Si commande de ce type, pas besoin d'initialiser des arguments
-        fflush(stdout);
         command->args = NULL;
         command->container_path = NULL;
         command->nb_args = 0;
