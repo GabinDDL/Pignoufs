@@ -267,7 +267,7 @@ void *init_blocks_lock_semaphore_range(void *arg) {
 void *destroy_blocks_lock_semaphore_range(void *arg) {
     struct block_range_thread_arg *thread_arg = arg;
 
-    for (size_t i = thread_arg->start; i < thread_arg->end; i++) {                 // On parcourt la rangée de blocs
+    for (size_t i = thread_arg->start; i < thread_arg->end; i++) {                   // On parcourt la rangée de blocs
         if (destroy_lock_semaphore(&(thread_arg->blocks[i].info)) == EXIT_FAILURE) { // Détruit le sémaphore du bloc i
             fprintf(stderr, "Error to destroy lock semaphore for block %ld\n", i);
             pthread_exit((void *)EXIT_FAILURE);
