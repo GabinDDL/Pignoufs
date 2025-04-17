@@ -1,7 +1,7 @@
 #ifndef CONTAINER_H
 #define CONTAINER_H
 
-#include "../structures/address_block.h"
+#include "../structures/allocatable_block.h"
 #include "../structures/bitmap_block.h"
 #include "../structures/block_info.h"
 #include "../structures/inode_block.h"
@@ -20,6 +20,6 @@
 /**
  * Initialise le conteneur dans le fichier régulier à path, avec le nombre d'inodes et de blocs allouables
  */
-int init_container(char *path, int32_t nb_inodes, int32_t nb_allocables);
+int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable);
 
 #endif // CONTAINER_H
