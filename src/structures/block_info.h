@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define EFFECTIVE_BLOCK_SIZE 4000
 #define OTHER_DATA_SIZE 40
@@ -40,8 +41,8 @@ int init_lock_semaphore(struct block_info *block_info);
 
 
 /**
- * Ferme le sémaphore de verrouillage de bloc
+ * Détruit le sémaphore de verrouillage de bloc
  */
-int close_lock_semaphore(struct block_info *block_info);
+int destroy_lock_semaphore(struct block_info *block_info);
 
 #endif // BLOCK_INFO_H
