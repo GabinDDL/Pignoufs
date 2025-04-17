@@ -4,6 +4,7 @@
 #include "../command/command.h"
 #include "../command/help.h"
 #include "../command/mkfs.h"
+#include "../command/mount.h"
 
 /**
  * Execute la commande donnée en argument si elle est valide

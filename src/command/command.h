@@ -21,6 +21,7 @@ typedef enum command_type {
     Add = 10,
     AddInput = 11,
     Fsck = 12,
+    Mount = 13,
     Unknown = 14
 } COMMAND_TYPE;
 

@@ -43,6 +43,8 @@ int run_command(struct command *command) {
         case Fsck:
             perror("TODO fsck command");
             return EXIT_FAILURE;
+        case Mount:
+            return mount_cmd(command);
         default:
             perror("Unknown command");
             return EXIT_FAILURE;
