@@ -9,4 +9,4 @@
  */
 int mount_cmd(struct command *command);
 
-#endif // MKFS_H
+#endif // MOUNT_H
