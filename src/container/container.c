@@ -256,9 +256,25 @@ void *init_blocks_lock_semaphore_range(void *arg) {
 }
 
 /**
+ * Thread function to initialize lock semaphore for a range of blocks
+ */
+void *close_blocks_lock_semaphore_range(void *arg) {
+    struct block_range_thread_arg *thread_arg = arg;
+
+    for (size_t i = thread_arg->start; i < thread_arg->end; i++) {
+        if (close_lock_semaphore(&(thread_arg->blocks[i].info)) == EXIT_FAILURE) {
+            fprintf(stderr, "Error to close lock semaphore for block %ld\n", i);
+            pthread_exit((void *)EXIT_FAILURE);
+        }
+    }
+
+    pthread_exit((void *)EXIT_SUCCESS);
+}
+
+/**
  * Initialize blocks lock semaphores for first nb_blocks of the container
  */
-int init_blocks_lock_semaphores(int fd, int32_t nb_blocks) {
+int manage_blocks_lock_semaphores(int fd, int32_t nb_blocks, bool init) {
     size_t block_size = get_block_size();
     struct block *blcks = mmap(NULL, block_size * nb_blocks, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 
@@ -279,8 +295,14 @@ int init_blocks_lock_semaphores(int fd, int32_t nb_blocks) {
         if (i == NB_THREAD_CAN_USE - 1) {
             args[i].end += remainder;
         }
-        if (pthread_create(&threads[i], NULL, init_blocks_lock_semaphore_range, &args[i]) != 0) {
-            goto cleanup;
+        if (init) {
+            if (pthread_create(&threads[i], NULL, init_blocks_lock_semaphore_range, &args[i]) != 0) {
+                goto cleanup;
+            }
+        } else {
+            if (pthread_create(&threads[i], NULL, close_blocks_lock_semaphore_range, &args[i]) != 0) {
+                goto cleanup;
+            }
         }
     }
 
@@ -300,7 +322,7 @@ cleanup:
     return EXIT_FAILURE;
 }
 
-int mount_container(char *path) {
+int manage_container_mount(char *path, bool mount) {
     size_t block_size = get_block_size();
 
     int fd = open_container_to_read_write(path);
@@ -316,5 +338,5 @@ int mount_container(char *path) {
     int32_t nb_blocks = sp->data.nb_b;
     munmap(sp, block_size);
 
-    return init_blocks_lock_semaphores(fd, nb_blocks);
+    return manage_blocks_lock_semaphores(fd, nb_blocks, mount);
 }

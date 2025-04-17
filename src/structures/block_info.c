@@ -12,3 +12,11 @@ int init_lock_semaphore(struct block_info *block_info) {
     }
     return EXIT_SUCCESS;
 }
+
+int close_lock_semaphore(struct block_info *block_info) {
+    if (sem_close(&block_info->lock_semaphore) < 0) {
+        perror("Error while closing lock semaphore");
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+}

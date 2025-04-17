@@ -38,4 +38,10 @@ size_t get_block_size();
  */
 int init_lock_semaphore(struct block_info *block_info);
 
+
+/**
+ * Ferme le sémaphore de verrouillage de bloc
+ */
+int close_lock_semaphore(struct block_info *block_info);
+
 #endif // BLOCK_INFO_H

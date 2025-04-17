@@ -23,13 +23,15 @@
 #define NB_THREAD_CAN_USE 4
 
 /**
- * Monte le conteneur pour les sémaphores destinés à verrouiller les blocs
- */
-int mount_container(char *path);
-
-/**
  * Initialise le conteneur dans le fichier régulier à path, avec le nombre d'inodes et de blocs allouables
  */
 int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable);
+
+
+/**
+ * Monte le conteneur pour les sémaphores destinés à verrouiller les blocs si mount à true
+ * Démonte les sémaphores sinon
+ */
+int manage_container_mount(char *path, bool mount);
 
 #endif // CONTAINER_H
