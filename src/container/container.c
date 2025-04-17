@@ -1,6 +1,15 @@
 #include "container.h"
 
 /**
+ * Threads arguments which represent a range of block
+ */
+struct block_range_thread_arg {
+    struct block *blocks;
+    size_t start;
+    size_t end;
+};
+
+/**
  * Retourne le nombre de bitmaps à l'intérieur du système de fichier avec nb_blocks blocs
  */
 int32_t get_nb_bitmaps(int32_t nb_blocks) {
@@ -210,4 +219,102 @@ int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable) {
 cleanup:
     close(fd);
     return EXIT_FAILURE;
+}
+
+int open_container_to_read(char *path) {
+    int fd = open(path, O_RDONLY);
+    if (fd == -1) {
+        perror("Error while opening the container");
+        return -1;
+    }
+    return fd;
+}
+
+int open_container_to_read_write(char *path) {
+    int fd = open(path, O_RDWR);
+    if (fd == -1) {
+        perror("Error while opening the container");
+        return -1;
+    }
+    return fd;
+}
+
+/**
+ * Thread function to initialize lock semaphore for a range of blocks
+ */
+void *init_blocks_lock_semaphore_range(void *arg) {
+    struct block_range_thread_arg *thread_arg = arg;
+
+    for (size_t i = thread_arg->start; i < thread_arg->end; i++) {
+        if (init_lock_semaphore(&(thread_arg->blocks[i].info)) == EXIT_FAILURE) {
+            fprintf(stderr, "Error to init lock semaphore for block %ld\n", i);
+            pthread_exit((void *)EXIT_FAILURE);
+        }
+    }
+
+    pthread_exit((void *)EXIT_SUCCESS);
+}
+
+/**
+ * Initialize blocks lock semaphores for first nb_blocks of the container
+ */
+int init_blocks_lock_semaphores(int fd, int32_t nb_blocks) {
+    size_t block_size = get_block_size();
+    struct block *blcks = mmap(NULL, block_size * nb_blocks, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+
+    if (blcks == MAP_FAILED) {
+        fprintf(stderr, "Error while projecting %d descriptor to init lock semaphores.\n", fd);
+        return EXIT_FAILURE;
+    }
+    pthread_t threads[NB_THREAD_CAN_USE];
+    struct block_range_thread_arg args[NB_THREAD_CAN_USE];
+
+    size_t nb_blocks_for_thread = nb_blocks / NB_THREAD_CAN_USE;
+    size_t remainder = nb_blocks % NB_THREAD_CAN_USE;
+
+    for (int i = 0; i < NB_THREAD_CAN_USE; i++) {
+        args[i].blocks = blcks;
+        args[i].start = i * nb_blocks_for_thread;
+        args[i].end = args[i].start + nb_blocks_for_thread;
+        if (i == NB_THREAD_CAN_USE - 1) {
+            args[i].end += remainder;
+        }
+        if (pthread_create(&threads[i], NULL, init_blocks_lock_semaphore_range, &args[i]) != 0) {
+            goto cleanup;
+        }
+    }
+
+    for (int i = 0; i < NB_THREAD_CAN_USE; i++) {
+        void *ret;
+        if (pthread_join(threads[i], &ret) != 0 || ret == (void *)EXIT_FAILURE) {
+            fprintf(stderr, "Error encountered in a thread\n");
+            goto cleanup;
+        }
+    }
+
+    munmap(blcks, block_size * nb_blocks);
+    return EXIT_SUCCESS;
+
+cleanup:
+    munmap(blcks, block_size * nb_blocks);
+    return EXIT_FAILURE;
+}
+
+int mount_container(char *path) {
+    size_t block_size = get_block_size();
+
+    int fd = open_container_to_read_write(path);
+    if (fd == -1) {
+        return EXIT_FAILURE;
+    }
+
+    struct super_block *sp = mmap(NULL, block_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (sp == MAP_FAILED) {
+        fprintf(stderr, "Error while projecting %d descriptor to read super block.\n", fd);
+        return EXIT_FAILURE;
+    }
+    int32_t nb_blocks = sp->data.nb_b;
+    munmap(sp, block_size);
+
+    return init_blocks_lock_semaphores(fd, nb_blocks);
 }

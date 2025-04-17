@@ -3,6 +3,7 @@
 
 #include "../structures/allocatable_block.h"
 #include "../structures/bitmap_block.h"
+#include "../structures/block.h"
 #include "../structures/block_info.h"
 #include "../structures/inode_block.h"
 #include "../structures/super_block.h"
@@ -10,12 +11,21 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <pthread.h>
+#include <semaphore.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
+
+#define NB_THREAD_CAN_USE 4
+
+/**
+ * Monte le conteneur pour les sémaphores destinés à verrouiller les blocs
+ */
+int mount_container(char *path);
 
 /**
  * Initialise le conteneur dans le fichier régulier à path, avec le nombre d'inodes et de blocs allouables
