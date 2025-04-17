@@ -181,13 +181,12 @@ int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t
     if (init_allocatable_blocks(fd, nb_bitmaps, nb_inodes, nb_allocatable) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
-    perror("TODO Init blocks");
-    return EXIT_FAILURE;
+    return EXIT_SUCCESS;
 }
 
 int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable) {
     if (nb_inodes < 0 || nb_allocatable < 0) {
-        fprintf(stderr, "Values of inodes or allocatable should not be negatives");
+        fprintf(stderr, "Values of inodes or allocatable should not be negatives\n");
         return EXIT_FAILURE;
     }
     int fd = create_container(path);
