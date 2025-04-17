@@ -1,5 +1,4 @@
 #include "command_runner.h"
-#include "../command/help.h"
 
 int run_command(struct command *command) {
     if (command == NULL) {
@@ -10,8 +9,7 @@ int run_command(struct command *command) {
         case Help:
             return help_cmd(command);
         case Mkfs:
-            perror("TODO mkfs command");
-            return EXIT_FAILURE;
+            return mkfs_cmd(command);
         case Ls:
             perror("TODO ls command");
             return EXIT_FAILURE;

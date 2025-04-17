@@ -2,6 +2,8 @@
 #define COMMAND_RUNNER_H
 
 #include "../command/command.h"
+#include "../command/help.h"
+#include "../command/mkfs.h"
 
 /**
  * Execute la commande donnée en argument si elle est valide
