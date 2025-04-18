@@ -9,7 +9,7 @@
 #include <string.h>
 
 #define EFFECTIVE_BLOCK_SIZE 4000
-#define OTHER_DATA_SIZE 40
+#define OTHER_DATA_SIZE 72
 
 typedef enum type_block {
     Super = 1,
@@ -28,20 +28,9 @@ struct other_data {
 struct block_info {
     unsigned char hash[SHA_DIGEST_LENGTH];
     uint32_t type;
-    sem_t lock_semaphore;
     struct other_data odata;
 };
 
 size_t get_block_size();
-
-/**
- * Initialise le sémaphore de verrouillage de bloc
- */
-int init_lock_semaphore(struct block_info *block_info);
-
-/**
- * Détruit le sémaphore de verrouillage de bloc
- */
-int destroy_lock_semaphore(struct block_info *block_info);
 
 #endif // BLOCK_INFO_H

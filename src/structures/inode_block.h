@@ -12,7 +12,7 @@
 
 #define INODE_NAME_LEN 256
 #define INODE_NB_ADDRESS 900
-#define INODE_EXTENSION_SIZE 120
+#define INODE_EXTENSION_SIZE 84
 
 struct inode_block_data {
     uint32_t flags;
@@ -23,6 +23,8 @@ struct inode_block_data {
     char name[INODE_NAME_LEN];
     int addresses[INODE_NB_ADDRESS];
     uint32_t double_interaction_block_nb;
+    sem_t write_semaphore;
+    uint32_t nb_readers;
     uint8_t extension[INODE_EXTENSION_SIZE];
 };
 
@@ -70,5 +72,35 @@ int change_name_file(struct inode_block *inode, const char *name);
  * Change les flags du bloc
  */
 int set_flags_inode_block(struct inode_block *i, uint32_t flags);
+
+/*
+ * Initialise le sémaphore d'écriture de l'inode
+ */
+int init_write_semaphore(struct inode_block *i);
+
+/*
+ * Détruit le sémaphore d'écriture de l'inode
+ */
+int destroy_write_semaphore(struct inode_block *i);
+
+/**
+ * Attend en lecture le fichier en augmentant le nombre de lecteurs
+ */
+void wait_read(struct inode_block *i);
+
+/**
+ * Signale en lecture en laissant la place au prochain arrivant
+ */
+void signal_read(struct inode_block *i);
+
+/**
+ * Attend en écriture
+ */
+void wait_write(struct inode_block *i);
+
+/**
+ * Signale en écriture en laissant la place au prochain arrivant
+ */
+void signal_write(struct inode_block *i);
 
 #endif // INODE_BLOC_H

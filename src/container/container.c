@@ -193,6 +193,44 @@ int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t
     return EXIT_SUCCESS;
 }
 
+int lock_block_range(int fd, bool is_read, size_t place, size_t size) {
+    size_t block_size = get_block_size();
+    struct flock fl;
+    if (is_read) {
+        fl.l_type = F_RDLCK;
+    } else {
+        fl.l_type = F_WRLCK;
+    }
+    fl.l_whence = SEEK_SET;
+    fl.l_start = place * block_size;
+    fl.l_len = block_size * size;
+    fl.l_pid = getpid();
+
+    if (fcntl(fd, F_SETLKW, &fl) < 0) {
+        perror("Error when locking block range");
+        close(fd);
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+}
+
+int unlock_block_range(int fd, size_t place, size_t size) {
+    size_t block_size = get_block_size();
+    struct flock fl;
+    fl.l_type = F_UNLCK;
+    fl.l_whence = SEEK_SET;
+    fl.l_start = place * block_size;
+    fl.l_len = block_size * size;
+    fl.l_pid = getpid();
+
+    if (fcntl(fd, F_SETLK, &fl) < 0) {
+        perror("Error when unlocking block range");
+        close(fd);
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+}
+
 int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable) {
     if (nb_inodes < 0 || nb_allocatable < 0) {
         fprintf(stderr, "Values of inodes or allocatable should not be negatives\n");
@@ -209,7 +247,14 @@ int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable) {
         goto cleanup;
     }
 
+    if (lock_block_range(fd, false, 0, nb_blocks) != EXIT_SUCCESS) {
+        goto cleanup;
+    }
+
     if (init_container_blocks(fd, nb_blocks, nb_bitmaps, nb_inodes, nb_allocatable) == EXIT_FAILURE) {
+        goto cleanup;
+    }
+    if (unlock_block_range(fd, 0, nb_blocks) != EXIT_SUCCESS) {
         goto cleanup;
     }
 
@@ -246,14 +291,15 @@ int open_container_to_read_write(char *path) {
 }
 
 /**
- * Fonction de thread pour initialiser les sémaphores de verrouillage pour une rangée de blocs
+ * Fonction de thread pour initialiser les sémaphores d'écriture pour une rangée de blocs
  */
 void *init_blocks_lock_semaphore_range(void *arg) {
     struct block_range_thread_arg *thread_arg = arg;
 
-    for (size_t i = thread_arg->start; i < thread_arg->end; i++) {                // On parcourt la rangée de blocs
-        if (init_lock_semaphore(&(thread_arg->blocks[i].info)) == EXIT_FAILURE) { // Initialise le sémaphore du bloc i
-            fprintf(stderr, "Error to initialize lock semaphore for block %ld\n", i);
+    for (size_t i = thread_arg->start; i < thread_arg->end; i++) { // On parcourt la rangée de blocs
+        if (init_write_semaphore((struct inode_block *)&(thread_arg->blocks[i])) ==
+            EXIT_FAILURE) { // Initialise le sémaphore du bloc i
+            fprintf(stderr, "Error to initialize write semaphore for block %ld\n", i);
             pthread_exit((void *)EXIT_FAILURE);
         }
     }
@@ -262,14 +308,15 @@ void *init_blocks_lock_semaphore_range(void *arg) {
 }
 
 /**
- * Fonction de thread pour détruire les sémaphores de verrouillage pour une rangée de blocs
+ * Fonction de thread pour détruire les sémaphores d'écriture pour une rangée de blocs
  */
 void *destroy_blocks_lock_semaphore_range(void *arg) {
     struct block_range_thread_arg *thread_arg = arg;
 
-    for (size_t i = thread_arg->start; i < thread_arg->end; i++) {                   // On parcourt la rangée de blocs
-        if (destroy_lock_semaphore(&(thread_arg->blocks[i].info)) == EXIT_FAILURE) { // Détruit le sémaphore du bloc i
-            fprintf(stderr, "Error to destroy lock semaphore for block %ld\n", i);
+    for (size_t i = thread_arg->start; i < thread_arg->end; i++) { // On parcourt la rangée de blocs
+        if (destroy_write_semaphore((struct inode_block *)&(thread_arg->blocks[i])) ==
+            EXIT_FAILURE) { // Détruit le sémaphore du bloc i
+            fprintf(stderr, "Error to destroy write semaphore for block %ld\n", i);
             pthread_exit((void *)EXIT_FAILURE);
         }
     }
@@ -278,18 +325,24 @@ void *destroy_blocks_lock_semaphore_range(void *arg) {
 }
 
 /**
- * Gère l'initialisation ou la destruction des nb_blocks premiers sémaphores de verrouillage des blocs du conteneur fd
- * en fonction du boolean init : si init est à true initialise, et si false détruit
+ * Gère l'initialisation ou la destruction en fonction de init des sémaphores d'inodes du conteneur
+ * à une certaine place et à un certain nombre
  */
-int manage_blocks_lock_semaphores(int fd, int32_t nb_blocks, bool init) {
+int manage_blocks_lock_semaphores(int fd, size_t place, int32_t nb_blocks, bool init) {
     size_t block_size = get_block_size();
-    struct block *blcks = mmap(NULL, block_size * nb_blocks, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
-                               0); // On projette pour initialiser les sémaphores pour le conteneur
+    struct block *blcks =
+        mmap(NULL, block_size * nb_blocks, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
+             place * block_size); // On projette pour initialiser les sémaphores pour les inodes du conteneur
 
     if (blcks == MAP_FAILED) {
         fprintf(stderr, "Error while projecting %d descriptor to init lock semaphores.\n", fd);
         return EXIT_FAILURE;
     }
+    if (lock_block_range(fd, false, place, nb_blocks) != EXIT_SUCCESS) {
+        munmap(blcks, nb_blocks * block_size);
+        return EXIT_FAILURE;
+    }
+
     pthread_t threads[NB_THREAD_CAN_USE];
     struct block_range_thread_arg args[NB_THREAD_CAN_USE];
 
@@ -323,30 +376,18 @@ int manage_blocks_lock_semaphores(int fd, int32_t nb_blocks, bool init) {
         }
     }
 
+    if (unlock_block_range(fd, place, nb_blocks) != EXIT_SUCCESS) {
+        munmap(blcks, block_size * nb_blocks);
+        return EXIT_FAILURE;
+    }
+
     munmap(blcks, block_size * nb_blocks);
     return EXIT_SUCCESS;
 
 cleanup:
+    unlock_block_range(fd, place, nb_blocks);
     munmap(blcks, block_size * nb_blocks);
     return EXIT_FAILURE;
-}
-
-/**
- * Renvoie le nombre de blocs du conteneur
- */
-int32_t get_nb_container_blocks(int fd) {
-    size_t block_size = get_block_size();
-
-    struct super_block *sp = mmap(NULL, block_size, PROT_READ, MAP_PRIVATE, fd,
-                                  0); // On récupère le super_block en local vu que c'est en lecture seule
-    if (sp == MAP_FAILED) {
-        fprintf(stderr, "Error while projecting %d descriptor to read super block.\n", fd);
-        return -1;
-    }
-    int32_t nb_blocks = sp->data.nb_b; // On lit le nombre de blocs
-    munmap(sp, block_size);
-
-    return nb_blocks;
 }
 
 int manage_container_mount(char *path, bool mount) {
@@ -354,10 +395,30 @@ int manage_container_mount(char *path, bool mount) {
     if (fd == -1) {
         return EXIT_FAILURE;
     }
-    int32_t nb_blocks = get_nb_container_blocks(fd); // On récupère le nombre de blocs du conteneur
-    if (nb_blocks < 0) {
+
+    size_t block_size = get_block_size();
+
+    // On récupère d'abord les informations du superblock
+    struct super_block *sp = mmap(NULL, block_size, PROT_READ, MAP_SHARED, fd,
+                                  0); // On récupère le super_block en local vu que c'est en lecture seule
+    if (sp == MAP_FAILED) {
+        fprintf(stderr, "Error while projecting %d descriptor to read super block.\n", fd);
         return EXIT_FAILURE;
     }
+    if (lock_block_range(fd, true, 0, block_size) != EXIT_SUCCESS) {
+        munmap(sp, block_size);
+        return EXIT_FAILURE;
+    }
+    int32_t nb_blocks_before_inodes =
+        sp->data.nb_b - sp->data.nb_i - sp->data.nb_a; // On lit le nombre de blocs avant les inodes
+    int32_t nb_inodes = sp->data.nb_i;
+    if (unlock_block_range(fd, 0, block_size) != EXIT_SUCCESS) {
+        munmap(sp, block_size);
+        return EXIT_FAILURE;
+    }
+    munmap(sp, block_size);
 
-    return manage_blocks_lock_semaphores(fd, nb_blocks, mount); // On continue sur le manage sur les blocs
+    // On initialise ensuite les sémaphores de lock
+    return manage_blocks_lock_semaphores(fd, nb_blocks_before_inodes, nb_inodes,
+                                         mount); // On continue sur le manage sur les blocs
 }
