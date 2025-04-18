@@ -490,7 +490,6 @@ int manage_container_mount(char *path, bool mount) {
     unsigned nb_threads_for_sha1 = 1;
     pthread_t *thread = verify_sha1_for_a_bloc_range((struct block *)sp, 1, 1);
 
-
     int32_t nb_blocks_before_inodes =
         sp->data.nb_b - sp->data.nb_i - sp->data.nb_a; // On lit le nombre de blocs avant les inodes
     int32_t nb_inodes = sp->data.nb_i;
