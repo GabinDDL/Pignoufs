@@ -5,7 +5,7 @@
  */
 void print_help() {
     printf("\033[1m*- COMMANDS HELP -*\033[0m\n\n\n");
-    printf("- \033[1mTODO mkfs fsname nb_i nb_a\033[0m : creates a new file system, stored in the container (regular "
+    printf("- \033[1mmkfs fsname nb_i nb_a\033[0m : creates a new file system, stored in the container (regular "
            "file) "
            "fsname with nb i inodes (all empty) and nb a allocatable blocks (also all empty).\n\n");
     printf("- \033[1mTODO ls fsname\033[0m : displays the name of all files stored in the filesystem "

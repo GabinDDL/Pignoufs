@@ -8,4 +8,4 @@
  */
 int help_cmd(struct command *command);
 
-#endif // COMMAND_H
+#endif // HELP_H
