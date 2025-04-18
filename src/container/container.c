@@ -11,13 +11,13 @@ int32_t get_nb_bitmaps(int32_t nb_blocks) {
  * Retourne le nombre de blocs considérant le nombre d'inodes et de blocs allouables pour calculer
  * le nombre totals de blocs avec en plus le superblock et les bitmaps
  */
-int32_t get_nb_blocks(int32_t nb_inodes, int32_t nb_allocables) {
-    int32_t estimate_nbb = nb_inodes + nb_allocables + 1; // 1 pour le superblock
+int32_t get_nb_blocks(int32_t nb_inodes, int32_t nb_allocatable) {
+    int32_t estimate_nbb = nb_inodes + nb_allocatable + 1; // 1 pour le superblock
 
     while (1) { // Boucle pour calculer le nombre de bitmaps et le nouveau nombre de blocs
         int32_t nb_bitmaps = get_nb_bitmaps(estimate_nbb);
 
-        int32_t new_nbb = 1 + nb_inodes + nb_allocables + nb_bitmaps;
+        int32_t new_nbb = 1 + nb_inodes + nb_allocatable + nb_bitmaps;
 
         if (new_nbb == estimate_nbb) { // Le système a besoin de plus de bitmaps en comptant les bitmaps en plus
             break;
@@ -79,8 +79,8 @@ int write_container_init_blocks(int fd, void *init_block, unsigned place, unsign
 /**
  * Initialise le superblock pour un descripteur du conteneur
  */
-int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_allocables) {
-    struct super_block *sp = get_init_super_block(nb_blocks, nb_inodes, nb_allocables);
+int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_allocatable) {
+    struct super_block *sp = get_init_super_block(nb_blocks, nb_inodes, nb_allocatable);
     if (write_container_init_blocks(fd, sp, 0, 1) == EXIT_FAILURE) {
         fprintf(stderr, "Error while writing superblock for %d descritor.\n", fd);
         free(sp);
@@ -153,9 +153,9 @@ int init_inode_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes) {
     return EXIT_SUCCESS;
 }
 
-int init_address_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_address_blocs) {
-    struct address_block *ab = get_init_free_allocated_block();
-    if (write_container_init_blocks(fd, ab, 1 + nb_bitmaps + nb_inodes, nb_address_blocs) == EXIT_FAILURE) {
+int init_allocatable_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocatable_blocks) {
+    struct allocatable_block *ab = get_init_free_allocatable_block();
+    if (write_container_init_blocks(fd, ab, 1 + nb_bitmaps + nb_inodes, nb_allocatable_blocks) == EXIT_FAILURE) {
         fprintf(stderr, "Error while writing address blocks for %d descritor.\n", fd);
         free(ab);
         return EXIT_FAILURE;
@@ -168,8 +168,8 @@ int init_address_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes, int32_t n
 /**
  * Initialise tout les blocs avec comme descripteur de conteneur fd
  */
-int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocables) {
-    if (init_superblock(fd, nb_blocks, nb_inodes, nb_allocables) == EXIT_FAILURE) {
+int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocatable) {
+    if (init_superblock(fd, nb_blocks, nb_inodes, nb_allocatable) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
     if (init_bitmap_blocks(fd, nb_blocks, nb_bitmaps) == EXIT_FAILURE) {
@@ -178,30 +178,30 @@ int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t
     if (init_inode_blocks(fd, nb_bitmaps, nb_inodes) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
-    if (init_address_blocks(fd, nb_bitmaps, nb_inodes, nb_allocables) == EXIT_FAILURE) {
+    if (init_allocatable_blocks(fd, nb_bitmaps, nb_inodes, nb_allocatable) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
     perror("TODO Init blocks");
     return EXIT_FAILURE;
 }
 
-int init_container(char *path, int32_t nb_inodes, int32_t nb_allocables) {
-    if (nb_inodes < 0 || nb_allocables < 0) {
-        fprintf(stderr, "Values of inodes or allocables should not be negatives");
+int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable) {
+    if (nb_inodes < 0 || nb_allocatable < 0) {
+        fprintf(stderr, "Values of inodes or allocatable should not be negatives");
         return EXIT_FAILURE;
     }
     int fd = create_container(path);
     if (fd < 0) {
         return EXIT_FAILURE;
     }
-    int32_t nb_blocks = get_nb_blocks(nb_inodes, nb_allocables);
+    int32_t nb_blocks = get_nb_blocks(nb_inodes, nb_allocatable);
     int32_t nb_bitmaps = get_nb_bitmaps(nb_blocks);
 
     if (truncate_container(fd, nb_blocks) == EXIT_FAILURE) {
         goto cleanup;
     }
 
-    if (init_container_blocks(fd, nb_blocks, nb_bitmaps, nb_inodes, nb_allocables) == EXIT_FAILURE) {
+    if (init_container_blocks(fd, nb_blocks, nb_bitmaps, nb_inodes, nb_allocatable) == EXIT_FAILURE) {
         goto cleanup;
     }
 
