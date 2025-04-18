@@ -69,4 +69,5 @@ void fill_unused_blocks_of_bitmap(struct bitmap_block *bitmap_block, int32_t nb_
     memset(bitmap_block->data.blocks + id_transition_octet + 1, 0,
            MAX(0, ((get_nb_blocks_per_bitmap() - last_blocks) /
                    CHAR_BIT))); // Change tout les dernier blocs inutilisés par 0
+    get_hash_of(&bitmap_block->data, EFFECTIVE_BLOCK_SIZE, bitmap_block->info.hash);
 }
