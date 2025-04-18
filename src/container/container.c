@@ -267,6 +267,83 @@ cleanup:
 }
 
 /**
+ * Fonction de thread qui pour une rangée vérifie si des blocs sont corrompus
+ */
+void *verify_sha1_range(void *arg) {
+    struct block_range_thread_arg *thread_arg = arg;
+
+    for (size_t i = thread_arg->start; i < thread_arg->end; i++) { // On parcourt la rangée de blocs
+        verify_sha1(&(thread_arg->blocks[i]));                     // On vérifie le SHA1 pour le bloc de la rangée
+    }
+    free(arg);
+    pthread_exit((void *)EXIT_SUCCESS);
+}
+
+void *update_sha1_range(void *arg) {
+    struct block_range_thread_arg *thread_arg = arg;
+
+    for (size_t i = thread_arg->start; i < thread_arg->end; i++) { // On parcourt la rangée de blocs
+        update_sha1(&(thread_arg->blocks[i]));                     // On vérifie le SHA1 pour le bloc de la rangée
+    }
+    free(arg);
+    pthread_exit((void *)EXIT_SUCCESS);
+}
+
+/**
+ * Renvoie la liste allouées des threads de longueur nb_threads qui vérifient si la rangée de
+ * blocks données en arguments est corrompus
+ */
+pthread_t *verify_sha1_for_a_bloc_range(struct block *blcks, size_t nb_blocks, size_t nb_threads) {
+    pthread_t *threads = malloc(sizeof(pthread_t) * nb_threads); // Threads à renvoyer pour attendre à la fin
+    size_t nb_blocks_for_thread = nb_blocks / nb_threads;        // Blocs par threads
+    size_t remainder = nb_blocks % nb_threads;                   // Blocs restants
+
+    for (int i = 0; i < nb_threads; i++) {
+        // On initialise les variables de rangées
+        struct block_range_thread_arg *arg;
+        arg = malloc(sizeof(struct block_range_thread_arg));
+        arg->blocks = blcks;
+        arg->start = i * nb_blocks_for_thread;
+        arg->end = arg->start + nb_blocks_for_thread;
+        if (i == NB_THREAD_CAN_USE - 1) { // Si c'est le dernier, on vérifie les blocs restants
+            arg->end += remainder;
+        }
+        if (pthread_create(&threads[i], NULL, verify_sha1_range, arg) != 0) {
+            free(threads);
+            return NULL;
+        }
+    }
+    return threads;
+}
+
+/**
+ * Renvoie la liste allouées des threads de longueur nb_threads qui actualise les sha1 de la rangée de
+ * blocks données en arguments
+ */
+pthread_t *update_sha1_for_a_bloc_range(struct block *blcks, size_t nb_blocks, size_t nb_threads) {
+    pthread_t *threads = malloc(sizeof(pthread_t) * nb_threads); // Threads à renvoyer pour attendre à la fin
+    size_t nb_blocks_for_thread = nb_blocks / nb_threads;        // Blocs par threads
+    size_t remainder = nb_blocks % nb_threads;                   // Blocs restants
+
+    for (int i = 0; i < nb_threads; i++) {
+        // On initialise les variables de rangées
+        struct block_range_thread_arg *arg;
+        arg = malloc(sizeof(struct block_range_thread_arg));
+        arg->blocks = blcks;
+        arg->start = i * nb_blocks_for_thread;
+        arg->end = arg->start + nb_blocks_for_thread;
+        if (i == NB_THREAD_CAN_USE - 1) { // Si c'est le dernier, on vérifie les blocs restants
+            arg->end += remainder;
+        }
+        if (pthread_create(&threads[i], NULL, verify_sha1_range, arg) != 0) {
+            free(threads);
+            return NULL;
+        }
+    }
+    return threads;
+}
+
+/**
  * Renvoie le descripteur du conteneur ouvert en lecture
  */
 int open_container_to_read(char *path) {
@@ -344,6 +421,7 @@ int manage_blocks_lock_semaphores(int fd, size_t place, int32_t nb_blocks, bool 
     }
 
     pthread_t threads[NB_THREAD_CAN_USE];
+
     struct block_range_thread_arg args[NB_THREAD_CAN_USE];
 
     size_t nb_blocks_for_thread = nb_blocks / NB_THREAD_CAN_USE; // Blocs par threads
@@ -409,13 +487,21 @@ int manage_container_mount(char *path, bool mount) {
         munmap(sp, block_size);
         return EXIT_FAILURE;
     }
+    unsigned nb_threads_for_sha1 = 1;
+    pthread_t *thread = verify_sha1_for_a_bloc_range((struct block *)sp, 1, 1);
+
+
     int32_t nb_blocks_before_inodes =
         sp->data.nb_b - sp->data.nb_i - sp->data.nb_a; // On lit le nombre de blocs avant les inodes
     int32_t nb_inodes = sp->data.nb_i;
+    for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
+        pthread_join(thread[i], NULL);
+    }
     if (unlock_block_range(fd, 0, block_size) != EXIT_SUCCESS) {
         munmap(sp, block_size);
         return EXIT_FAILURE;
     }
+    free(thread);
     munmap(sp, block_size);
 
     // On initialise ensuite les sémaphores de lock
