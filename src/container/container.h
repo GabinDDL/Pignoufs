@@ -7,6 +7,7 @@
 #include "../structures/block_info.h"
 #include "../structures/inode_block.h"
 #include "../structures/super_block.h"
+#include "../utils/int_utils.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -42,5 +43,16 @@ int allocate_inode_block(int fd);
  * Désalloue le block d'inode à l'addresse addr si il est valide dans les bitmaps en diminuant le nombre de fichiers alloués
  */
 int deallocate_inode_block(int fd, int addr);
+
+/**
+ * Alloue une liste de blocs allouables de taille size et renvoie les adresses 
+ */
+int *allocate_allocatable_block_list(int fd, size_t size);
+
+/**
+ * Désalloue une liste de blocs allouables si celle-ci est triée et les adresses valides
+ * et si elles le sont, désalloue celles qui sont non libres
+ */
+int deallocate_allocatable_blocks(int fd, int *block_addrs, size_t size);
 
 #endif // CONTAINER_H

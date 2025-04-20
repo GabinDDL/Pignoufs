@@ -1,5 +1,4 @@
 #include "container.h"
-#include <pthread.h>
 
 /**
  * Arguments de threads qui représente une rangée de blocs
@@ -500,7 +499,7 @@ int manage_container_mount(char *path, bool mount) {
                                          mount); // On continue sur le manage sur les blocs
 }
 
-int deallocate_alloctated_inode(int fd, int addr, size_t nb_bitmaps, size_t nb_inodes) {
+int deallocate_allocated_inode(int fd, int addr, size_t nb_bitmaps, size_t nb_inodes) {
     if (addr < 0 || addr < 1 + nb_bitmaps ||
         addr >= 1 + nb_bitmaps + nb_inodes) { // Si l'adresse n'est pas celle d'une inode
         fprintf(stderr, "Given address %d is not a inode address\n", addr);
@@ -559,7 +558,7 @@ int deallocate_inode_block(int fd, int addr) {
     unsigned nb_threads_for_sha1 = 1;
     pthread_t *thread = verify_sha1_for_a_bloc_range((struct block *)sp, 1, 1); // On vérifie le superblock
 
-    if (deallocate_alloctated_inode(fd, addr, sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a, sp->data.nb_i) ==
+    if (deallocate_allocated_inode(fd, addr, sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a, sp->data.nb_i) ==
         EXIT_FAILURE) {
         for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
             pthread_join(thread[i], NULL);
@@ -685,6 +684,259 @@ int allocate_inode_block(int fd) {
         goto cleanup;
     }
     sp->data.nb_f += 1; // On augment le nombre de fichier alloués
+    get_hash_of(&sp->data, EFFECTIVE_BLOCK_SIZE, sp->info.hash);
+
+    res = addr;
+
+cleanup:
+    unlock_block_range(fd, 0, 1); // On unlock le superblock
+    free(thread);
+    munmap(sp, block_size);
+    return res;
+}
+
+/**
+ * Désalloue le plus possible de blocs de la liste et renvoie le nombre de blocs de nouveau libre
+ */
+int deallocate_alloctated_allocatable_blocks(int fd, int *block_addrs, size_t size, size_t nb_bitmaps,
+                                             size_t nb_allocatable, size_t nb_inodes) {
+    for (unsigned i = 0; i < size; i++) {
+        if (block_addrs[i] < (1 + nb_bitmaps + nb_inodes) ||
+            block_addrs[i] >= 1 + nb_bitmaps + nb_inodes + nb_allocatable) {
+            perror("There is an incorrect address in the list");
+            return -1;
+        }
+    }
+    size_t block_size = get_block_size();
+    size_t nb_blocks_per_bitmap = get_nb_blocks_per_bitmap();
+    size_t nb_threads_for_sha1 = 1;
+
+    struct bitmap_block *current_bitmap = NULL; // Le bitmap courant
+    size_t place_bitmap;
+    pthread_t *threads;
+
+    size_t nb_deallocated_blocks = 0;
+
+    for (unsigned i = 0; i < size; i++) {
+        size_t current_place_bitmap = 1 + (block_addrs[i] / nb_blocks_per_bitmap); // Place du bitmap dans le système
+        if (current_bitmap == NULL || current_place_bitmap != place_bitmap) {
+            place_bitmap = current_place_bitmap;
+            if (current_bitmap != NULL) {
+                if (threads != NULL) {
+                    for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
+                        pthread_join(threads[i], NULL);
+                    }
+                    free(threads);
+                    threads = NULL;
+                }
+                get_hash_of(&current_bitmap->data, EFFECTIVE_BLOCK_SIZE, current_bitmap->info.hash);
+                unlock_block_range(fd, place_bitmap, 1);
+                munmap(current_bitmap, block_size);
+            }
+
+            current_bitmap = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, place_bitmap * block_size);
+            if (current_bitmap == MAP_FAILED) {
+                fprintf(stderr, "Error while projecting %d descriptor to read / write bitmap block.\n", fd);
+                return -1;
+            }
+            lock_block_range(fd, false, place_bitmap, 1); // On lock le bitmap
+            threads = verify_sha1_for_a_bloc_range((struct block *)current_bitmap, 1, nb_threads_for_sha1);
+        }
+        size_t byte_num = (block_addrs[i] % nb_blocks_per_bitmap) / CHAR_BIT;      // Numéro d'octet de l'adresse
+        size_t bit_num = (block_addrs[i] % nb_blocks_per_bitmap) % CHAR_BIT;       // Numéro de bit de l'adresse
+        if ((current_bitmap->data.blocks[byte_num] & (1 << (7 - bit_num))) != 0) { // Si l'adresse n'est pas allouée
+            fprintf(stderr, "Cannot deallocate non allocate address %d\n", block_addrs[i]);
+        } else {
+            if (threads != NULL) {
+                for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
+                    pthread_join(threads[i], NULL);
+                }
+                free(threads);
+                threads = NULL;
+            }
+            current_bitmap->data.blocks[byte_num] =
+                current_bitmap->data.blocks[byte_num] | (1 << (7 - bit_num)); // On désalloue le block
+            nb_deallocated_blocks++;
+        }
+    }
+    if (threads != NULL) {
+        for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
+            pthread_join(threads[i], NULL);
+        }
+        free(threads);
+    }
+    get_hash_of(&current_bitmap->data, EFFECTIVE_BLOCK_SIZE, current_bitmap->info.hash);
+    unlock_block_range(fd, place_bitmap, 1);
+    munmap(current_bitmap, block_size);
+    return nb_deallocated_blocks;
+}
+
+int deallocate_allocatable_blocks(int fd, int *block_addrs, size_t size) {
+    int res = EXIT_FAILURE;
+    size_t block_size = get_block_size();
+    // On récupère d'abord les informations du superblock
+    if (!is_sorted(block_addrs, size)) { // On veut que la liste soit triée pour pouvoir libérer efficacement les blocs
+        perror("The addresses should be sorted");
+        return EXIT_FAILURE;
+    }
+    struct super_block *sp = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
+                                  0); // On récupère le super_block en local vu que c'est en lecture seule
+    if (sp == MAP_FAILED) {
+        fprintf(stderr, "Error while projecting %d descriptor to read super block.\n", fd);
+        return EXIT_FAILURE;
+    }
+    lock_block_range(fd, false, 0, 1); // On lock le superblock
+    unsigned nb_threads_for_sha1 = 1;
+    pthread_t *thread = verify_sha1_for_a_bloc_range((struct block *)sp, 1, 1); // On vérifie le superblock
+    int nb_deallocated = deallocate_alloctated_allocatable_blocks(
+        fd, block_addrs, size, sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a, sp->data.nb_a,
+        sp->data.nb_i); // On récupère le nombre de blocs désalloués
+
+    if (nb_deallocated == -1) { // Il y a eu une erreur
+        for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
+            pthread_join(thread[i], NULL);
+        }
+        goto cleanup;
+    }
+    for (unsigned i = 0; i < nb_threads_for_sha1; i++) { // On attend la fin de la verif avant de changer le superblock
+        pthread_join(thread[i], NULL);
+    }
+    sp->data.nb_l += nb_deallocated; // On a des blocs de libre en plus
+    get_hash_of(&sp->data, EFFECTIVE_BLOCK_SIZE, sp->info.hash);
+
+cleanup:
+    unlock_block_range(fd, 0, 1);
+    munmap(sp, block_size);
+    free(thread);
+    return res;
+}
+
+int *allocate_free_blocks(int fd, size_t size, size_t nb_bitmaps, size_t nb_inodes, size_t nb_allocatable) {
+    int *addrs = malloc(sizeof(int) * size);
+    if (addrs == NULL) {
+        perror("Error when malloc blocks addresses");
+        return NULL;
+    }
+    size_t nb_blocks_to_find = size;
+    size_t block_size = get_block_size();
+    size_t nb_blocks_per_bitmap = get_nb_blocks_per_bitmap();
+    size_t first_bitmap = (1 + nb_bitmaps + nb_inodes) / nb_blocks_per_bitmap; // Le premier bitmap a visiter
+    struct bitmap_block *current_bitmap = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
+                                               (1 + first_bitmap) * block_size); // Bitmap courant initial
+
+    if (current_bitmap == MAP_FAILED) {
+        fprintf(stderr, "Error while projecting %d descriptor to read / write bitmap block.\n", fd);
+        return NULL;
+    }
+    lock_block_range(fd, false, 1 + first_bitmap, 1); // On lock le premier bitmap
+
+    unsigned nb_threads_for_sha1 = 1;
+    pthread_t *threads = verify_sha1_for_a_bloc_range((struct block *)current_bitmap, 1, nb_threads_for_sha1);
+    size_t num_current_bitmap = first_bitmap;                                               // Numéro du bitmap courant
+    size_t current_byte = ((1 + nb_bitmaps + nb_inodes) % nb_blocks_per_bitmap) / CHAR_BIT; // Numéro de l'octet courant
+    size_t current_bit = ((1 + nb_bitmaps + nb_inodes) % nb_blocks_per_bitmap) % CHAR_BIT;  // Numéro du bit courant
+    bool was_modified = false;
+    for (size_t i = 0; i < nb_allocatable; i++) { // On parcourt les inodes possibles
+        if (i != 0 && ((i + nb_bitmaps + nb_inodes + 1) % nb_blocks_per_bitmap) == 0) { // Si on passe à un autre bitmap
+            if (threads != NULL) {
+                for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
+                    pthread_join(threads[i], NULL);
+                }
+                free(threads);
+            }
+            if (was_modified) {
+                get_hash_of(&current_bitmap->data, EFFECTIVE_BLOCK_SIZE, current_bitmap->info.hash);
+            }
+            munmap(current_bitmap, block_size);                // On désalloue l'ancien courant
+            unlock_block_range(fd, 1 + num_current_bitmap, 1); // On unlock l'ancien courant
+            num_current_bitmap++;                              // On passe au nouveau bitmap
+            current_bitmap =
+                mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (1 + num_current_bitmap) * block_size);
+
+            if (current_bitmap == MAP_FAILED) {
+                fprintf(stderr, "Error while projecting %d descriptor to read / write bitmap block.\n", fd);
+                unlock_block_range(fd, 1 + num_current_bitmap, 1);
+                free(addrs);
+                return NULL;
+            }
+            lock_block_range(fd, false, 1 + num_current_bitmap, 1);
+            threads = verify_sha1_for_a_bloc_range((struct block *)current_bitmap, 1,
+                                                   nb_threads_for_sha1); // On vérifie le bitmap
+            current_byte = 0;                                            // L'octet reviens à 0
+            current_bit = 0;                                             // Le bit reviens à 0
+        }
+        if ((current_bitmap->data.blocks[current_byte] & (1 << (7 - current_bit))) > 0) { // Si le bloc est libre
+            if (threads != NULL) {                                                        //
+                for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
+                    pthread_join(threads[i], NULL);
+                }
+                free(threads);
+                threads = NULL;
+            }
+            current_bitmap->data.blocks[current_byte] =
+                current_bitmap->data.blocks[current_byte] & (~(1 << (7 - current_bit)));
+            was_modified = true;
+            addrs[size - nb_blocks_to_find] = 1 + nb_bitmaps + nb_inodes + i; // On donne l'adresse
+            nb_blocks_to_find--;
+            if (nb_blocks_to_find == 0) {
+                get_hash_of(&current_bitmap->data, EFFECTIVE_BLOCK_SIZE,
+                            current_bitmap->info.hash); // On change le hash juste à la fin
+                munmap(current_bitmap, block_size);
+                unlock_block_range(fd, 1 + num_current_bitmap, 1);
+                return addrs; // On renvoie l'adresse
+            }
+        }
+        current_bit++;          // On passe au prochain bit
+        if (current_bit == 8) { // Si on a dépassé l'octet courant
+            current_byte++;     // On passe à l'octet suivant
+            current_bit = 0;
+        }
+    }
+    // On a pas trouvé de bloc d'inode libre
+    for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
+        pthread_join(threads[i], NULL);
+    }
+    free(threads);
+    munmap(current_bitmap, block_size);
+    unlock_block_range(fd, 1 + num_current_bitmap, 1);
+    perror("No available blocks find");
+    return NULL;
+}
+
+int *allocate_allocatable_block_list(int fd, size_t size) {
+    int *res = NULL;
+    size_t block_size = get_block_size();
+
+    // On récupère d'abord les informations du superblock
+    struct super_block *sp = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
+                                  0); // On récupère le super_block en local vu que c'est en lecture seule
+    if (sp == MAP_FAILED) {
+        fprintf(stderr, "Error while projecting %d descriptor to read super block.\n", fd);
+        return NULL;
+    }
+    lock_block_range(fd, false, 0, 1); // On lock le superblock le temps des opérations
+    unsigned nb_threads_for_sha1 = 1;
+    pthread_t *thread =
+        verify_sha1_for_a_bloc_range((struct block *)sp, 1, nb_threads_for_sha1); // On vérifie son SHA1 en même temps
+
+    if (sp->data.nb_l < size || size == 0) { // Si il y a déjà trop de blocs alloués
+        fprintf(stderr, "Cannot allocate more than %d block on your system.\n", sp->data.nb_a);
+        for (unsigned i = 0; i < nb_threads_for_sha1; i++) {
+            pthread_join(thread[i], NULL);
+        }
+        goto cleanup;
+    }
+
+    int *addr =
+        allocate_free_blocks(fd, size, sp->data.nb_b - 1 - sp->data.nb_a - sp->data.nb_i, sp->data.nb_i, sp->data.nb_a);
+    for (unsigned i = 0; i < nb_threads_for_sha1;
+         i++) { // On attend la fin de la vérification avant de modifier le superblock
+        pthread_join(thread[i], NULL);
+    }
+    if (addr == NULL) { // Le bloc n'a pas été alloué
+        goto cleanup;
+    }
+    sp->data.nb_l -= size; // On diminue le nombre de blocks libres
     get_hash_of(&sp->data, EFFECTIVE_BLOCK_SIZE, sp->info.hash);
 
     res = addr;
