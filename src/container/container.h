@@ -33,4 +33,14 @@ int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable);
  */
 int manage_container_mount(char *path, bool mount);
 
+/**
+ * Alloue un block d'inode dans les bitmaps en augmentant le nombre de fichiers alloués
+ */
+int allocate_inode_block(int fd);
+
+/**
+ * Désalloue le block d'inode à l'addresse addr si il est valide dans les bitmaps en diminuant le nombre de fichiers alloués
+ */
+int deallocate_inode_block(int fd, int addr);
+
 #endif // CONTAINER_H
