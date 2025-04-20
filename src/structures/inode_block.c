@@ -145,3 +145,46 @@ int set_flags_inode_block(struct inode_block *i, uint32_t flags) {
 
     return EXIT_SUCCESS;
 }
+
+int init_write_semaphore(struct inode_block *i) {
+    if (sem_init(&i->data.write_semaphore, 1, 1) < 0) {
+        perror("Error while initialising write semaphore");
+        return EXIT_FAILURE;
+    }
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+    return EXIT_SUCCESS;
+}
+
+int destroy_write_semaphore(struct inode_block *i) {
+    if (sem_destroy(&i->data.write_semaphore) < 0) {
+        perror("Error while closing lock semaphore");
+        return EXIT_FAILURE;
+    }
+    memset(&i->data.write_semaphore, 0, sizeof(sem_t));
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+    return EXIT_SUCCESS;
+}
+
+void wait_read(struct inode_block *i) {
+    i->data.nb_readers++;
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+    if (i->data.nb_readers == 1) {
+        sem_wait(&i->data.write_semaphore);
+    }
+}
+
+void signal_read(struct inode_block *i) {
+    i->data.nb_readers--;
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+    if (i->data.nb_readers == 0) {
+        sem_post(&i->data.write_semaphore);
+    }
+}
+
+void wait_write(struct inode_block *i) {
+    sem_wait(&i->data.write_semaphore);
+}
+
+void signal_write(struct inode_block *i) {
+    sem_post(&i->data.write_semaphore);
+}

@@ -1,8 +1,12 @@
-#ifndef BLOCK_H
-#define BLOCK_H
+#ifndef BLOCK_INFO_H
+#define BLOCK_INFO_H
 
 #include <openssl/sha.h>
+#include <semaphore.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define EFFECTIVE_BLOCK_SIZE 4000
 #define OTHER_DATA_SIZE 72
@@ -29,4 +33,4 @@ struct block_info {
 
 size_t get_block_size();
 
-#endif // BLOCK_H
+#endif // BLOCK_INFO_H

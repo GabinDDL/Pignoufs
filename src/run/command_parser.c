@@ -44,6 +44,12 @@ COMMAND_TYPE get_command_type(char *command_name) {
     if (strcmp(command_name, "fsck") == 0) {
         return Fsck;
     }
+    if (strcmp(command_name, "mount") == 0) {
+        return Mount;
+    }
+    if (strcmp(command_name, "unmount") == 0) {
+        return Unmount;
+    }
     return Unknown;
 }
 
