@@ -248,16 +248,12 @@ int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable) {
         goto cleanup;
     }
 
-    if (lock_block_range(fd, false, 0, nb_blocks) != EXIT_SUCCESS) {
-        goto cleanup;
-    }
+    lock_block_range(fd, false, 0, nb_blocks);
 
     if (init_container_blocks(fd, nb_blocks, nb_bitmaps, nb_inodes, nb_allocatable) == EXIT_FAILURE) {
         goto cleanup;
     }
-    if (unlock_block_range(fd, 0, nb_blocks) != EXIT_SUCCESS) {
-        goto cleanup;
-    }
+    unlock_block_range(fd, 0, nb_blocks);
 
     close(fd);
     return EXIT_SUCCESS;
@@ -416,10 +412,7 @@ int manage_blocks_lock_semaphores(int fd, size_t place, int32_t nb_blocks, bool 
         fprintf(stderr, "Error while projecting %d descriptor to init lock semaphores.\n", fd);
         return EXIT_FAILURE;
     }
-    if (lock_block_range(fd, false, place, nb_blocks) != EXIT_SUCCESS) {
-        munmap(blcks, nb_blocks * block_size);
-        return EXIT_FAILURE;
-    }
+    lock_block_range(fd, false, place, nb_blocks);
 
     pthread_t threads[NB_THREAD_CAN_USE];
 
@@ -455,10 +448,7 @@ int manage_blocks_lock_semaphores(int fd, size_t place, int32_t nb_blocks, bool 
         }
     }
 
-    if (unlock_block_range(fd, place, nb_blocks) != EXIT_SUCCESS) {
-        munmap(blcks, block_size * nb_blocks);
-        return EXIT_FAILURE;
-    }
+    unlock_block_range(fd, place, nb_blocks);
 
     munmap(blcks, block_size * nb_blocks);
     return EXIT_SUCCESS;
