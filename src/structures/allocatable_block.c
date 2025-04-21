@@ -12,6 +12,11 @@ struct allocatable_block *get_init_free_allocatable_block() {
     return all_block;
 }
 
+int set_dealloc_allocatable_block(struct allocatable_block *a) {
+    a->info.type = AllocatableFree;
+    return EXIT_SUCCESS;
+}
+
 void set_init_data_block(struct allocatable_block *a) {
     a->info.type = Data;
     memset(a->data, 0, sizeof(a->data));
@@ -28,6 +33,22 @@ void set_init_double_indirection_block(struct allocatable_block *a) {
     a->info.type = DoubleIndirection;
     memset(a->data, -1, sizeof(a->data));
     get_hash_of(&a->data, EFFECTIVE_BLOCK_SIZE, a->info.hash);
+}
+
+int set_init_allocatable_block(struct allocatable_block *a, BLOCK_TYPE block_type) {
+    switch (block_type) {
+        case Data:
+            set_init_data_block(a);
+            return EXIT_SUCCESS;
+        case SimpleIndirection:
+            set_init_simple_indirection_block(a);
+            return EXIT_SUCCESS;
+        case DoubleIndirection:
+            set_init_double_indirection_block(a);
+            return EXIT_SUCCESS;
+        default:
+            return EXIT_FAILURE;
+    }
 }
 
 int set_address_at(struct address_block *a, size_t index, int addr) {

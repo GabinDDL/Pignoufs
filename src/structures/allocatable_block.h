@@ -33,6 +33,12 @@ struct allocatable_block {
  * Retourne la valeur d'initialisation d'un bloc allouable libre
  */
 struct allocatable_block *get_init_free_allocatable_block();
+
+/**
+ * Mise en place d'un bloc allouable désalloué
+ */
+int set_dealloc_allocatable_block(struct allocatable_block *a);
+
 /*
  * Transforme le bloc allouable libre en data
  */
@@ -45,6 +51,11 @@ void set_init_simple_indirection_block(struct allocatable_block *a);
  * Transforme le bloc allouable libre en indirection double
  */
 void set_init_double_indirection_block(struct allocatable_block *a);
+
+/**
+ * Transforme le block allouable en son type si c'est un type de block allouable
+ */
+int set_init_allocatable_block(struct allocatable_block *a, BLOCK_TYPE block_type);
 /*
  * Mise en place d'une adresse à l'indice index
  */

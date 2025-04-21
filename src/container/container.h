@@ -48,7 +48,7 @@ int deallocate_inode_block(int fd, const char *name);
 /**
  * Alloue une liste de blocs allouables de taille size et renvoie les adresses
  */
-int *allocate_allocatable_block_list(int fd, size_t size);
+int *allocate_allocatable_block_list(int fd, size_t size, BLOCK_TYPE *types);
 
 /**
  * Désalloue une liste de blocs allouables si celle-ci est triée et les adresses valides
