@@ -61,12 +61,12 @@ void fill_unused_blocks_of_bitmap(struct bitmap_block *bitmap_block, int32_t nb_
     if (last_blocks == 0) {
         return;
     }
-    size_t id_transition_octet = last_blocks / CHAR_BIT;
+    size_t id_transition_byte = (last_blocks) / CHAR_BIT;
     uint8_t mask = ((1 << (last_blocks % CHAR_BIT)) - 1)
                    << (CHAR_BIT - (last_blocks % CHAR_BIT)); // Pour masquer les blocs inutilisés de transition
-    memset(bitmap_block->data.blocks + id_transition_octet, bitmap_block->data.blocks[id_transition_octet] & mask,
+    memset(bitmap_block->data.blocks + id_transition_byte, bitmap_block->data.blocks[id_transition_byte] & mask,
            1); // Remplace l'octet de transition
-    memset(bitmap_block->data.blocks + id_transition_octet + 1, 0,
+    memset(bitmap_block->data.blocks + id_transition_byte + 1, 0,
            MAX(0, ((get_nb_blocks_per_bitmap() - last_blocks) /
                    CHAR_BIT))); // Change tout les dernier blocs inutilisés par 0
     get_hash_of(&bitmap_block->data, EFFECTIVE_BLOCK_SIZE, bitmap_block->info.hash);
