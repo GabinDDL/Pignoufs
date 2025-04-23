@@ -14,6 +14,7 @@
 #define INODE_NAME_LEN 256
 #define INODE_NB_ADDRESS 900
 #define INODE_EXTENSION_SIZE 84
+#define MAX_INODE_SIZE 4003600000
 
 struct inode_block_data {
     uint32_t flags;

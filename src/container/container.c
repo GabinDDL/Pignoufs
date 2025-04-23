@@ -1,4 +1,5 @@
 #include "container.h"
+#include <stddef.h>
 #include <sys/mman.h>
 
 /**
@@ -8,11 +9,6 @@ struct block_range_thread_arg {
     struct block *blocks;
     size_t start;
     size_t end;
-};
-
-struct inode_block_with_address {
-    struct inode_block *inode;
-    int addr;
 };
 
 /**
@@ -73,6 +69,9 @@ int truncate_container(int fd, int32_t nb_blocks) {
  * Ecrit size init_block à place du conteneur au descripteur fd
  */
 int write_container_init_blocks(int fd, void *init_block, unsigned place, unsigned size) {
+    if (size == 0) {
+        return EXIT_SUCCESS;
+    }
     size_t block_size = get_block_size();
 
     void *map = mmap(NULL, size * block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, place * block_size);
@@ -526,7 +525,7 @@ void cleanup_bitmap_block(int fd, struct bitmap_block *bitmap, size_t block_inde
 /**
  * Load le bitmap avec son index en le vérifiant en changeant threads par son thread de vérification
  */
-struct bitmap_block *load_bitmap_block(int fd, size_t index, unsigned nb_threads, pthread_t **threads) {
+struct bitmap_block *load_bitmap_block(int fd, size_t index, bool to_read, unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
     struct bitmap_block *bitmap =
         mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (1 + index) * block_size);
@@ -534,7 +533,7 @@ struct bitmap_block *load_bitmap_block(int fd, size_t index, unsigned nb_threads
         fprintf(stderr, "Error while projecting bitmap block.\n");
         return NULL;
     }
-    lock_block_range(fd, false, 1 + index, 1);
+    lock_block_range(fd, to_read, 1 + index, 1);
     *threads = verify_sha1_for_a_bloc_range((struct block *)bitmap, 1, nb_threads);
     return bitmap;
 }
@@ -550,7 +549,7 @@ void cleanup_inode_block(int fd, struct inode_block *inode, size_t block_index, 
 /**
  * Load l'inode avec son index en le vérifiant en changeant threads par son thread de vérification
  */
-struct inode_block *load_inode_block(int fd, size_t index, size_t nb_bitmaps, unsigned nb_threads,
+struct inode_block *load_inode_block(int fd, size_t index, bool to_read, size_t nb_bitmaps, unsigned nb_threads,
                                      pthread_t **threads) {
     size_t block_size = get_block_size();
     struct inode_block *inode =
@@ -559,7 +558,7 @@ struct inode_block *load_inode_block(int fd, size_t index, size_t nb_bitmaps, un
         fprintf(stderr, "Error while projecting inode block.\n");
         return NULL;
     }
-    lock_block_range(fd, false, 1 + nb_bitmaps + index, 1);
+    lock_block_range(fd, to_read, 1 + nb_bitmaps + index, 1);
     *threads = verify_sha1_for_a_bloc_range((struct block *)inode, 1, nb_threads);
     return inode;
 }
@@ -575,14 +574,14 @@ void cleanup_super_block(int fd, struct super_block *sp) {
 /**
  * Load le superblock en le vérifiant en changeant threads par son thread de vérification
  */
-struct super_block *load_super_block(int fd, unsigned nb_threads, pthread_t **threads) {
+struct super_block *load_super_block(int fd, bool to_read, unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
     struct super_block *sp = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (sp == MAP_FAILED) {
         fprintf(stderr, "Error while projecting super block.\n");
         return NULL;
     }
-    lock_block_range(fd, false, 0, 1);
+    lock_block_range(fd, to_read, 0, 1);
     *threads = verify_sha1_for_a_bloc_range((struct block *)sp, 1, nb_threads);
     return sp;
 }
@@ -599,11 +598,34 @@ void cleanup_allocatable_block(int fd, struct allocatable_block *b, size_t idx, 
 /**
  * Load le block allouable avec son index en le vérifiant en changeant threads par son thread de vérification
  */
-struct allocatable_block *load_allocatable_block(int fd, size_t idx, size_t nb_bitmaps, size_t nb_inodes,
+struct allocatable_block *load_allocatable_block(int fd, size_t idx, bool to_read, size_t nb_bitmaps, size_t nb_inodes,
                                                  unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
     size_t addr = 1 + nb_bitmaps + nb_inodes + idx;
     struct allocatable_block *b = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, addr * block_size);
+    if (b == MAP_FAILED) {
+        fprintf(stderr, "Error while projecting block.\n");
+        return NULL;
+    }
+    lock_block_range(fd, to_read, addr, 1);
+    *threads = verify_sha1_for_a_bloc_range((struct block *)b, 1, nb_threads);
+    return b;
+}
+
+/**
+ * Cleanup le load du block donné
+ */
+void cleanup_block(int fd, struct block *b, size_t addr) {
+    unlock_block_range(fd, addr, 1);
+    munmap(b, get_block_size());
+}
+
+/**
+ * Load le block avec son adresse en le vérifiant en changeant threads par son thread de vérification
+ */
+struct block *load_block(int fd, size_t addr, bool to_read, unsigned nb_threads, pthread_t **threads) {
+    size_t block_size = get_block_size();
+    struct block *b = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, addr * block_size);
     if (b == MAP_FAILED) {
         fprintf(stderr, "Error while projecting block.\n");
         return NULL;
@@ -630,7 +652,7 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, size_
     for (size_t i = 0; i < nb_inodes && nb_file_remaining > 0; i++) {
         int addr = 1 + nb_bitmaps + i; // Adresse de l'inode courant
 
-        struct inode_block *inode = load_inode_block(fd, i, nb_bitmaps, nb_threads_for_sha1,
+        struct inode_block *inode = load_inode_block(fd, i, false, nb_bitmaps, nb_threads_for_sha1,
                                                      &threads); // On load l'inode pour rechercher le fichier
         if (inode == NULL) {
             return NULL;
@@ -673,7 +695,7 @@ int deallocate_allocated_inode(int fd, struct inode_block_with_address *inodewa,
     size_t idx_bitmap = (inodewa->addr / nb_blocks_per_bitmap); // Place du bitmap dans le système
     pthread_t *threads = NULL;
 
-    struct bitmap_block *bitmap = load_bitmap_block(fd, idx_bitmap, nb_threads_for_sha1, &threads);
+    struct bitmap_block *bitmap = load_bitmap_block(fd, idx_bitmap, false, nb_threads_for_sha1, &threads);
     if (bitmap == NULL) {
         return res;
     }
@@ -701,7 +723,7 @@ int deallocate_inode_block(int fd, const char *name) {
     unsigned nb_threads_for_sha1 = 1;
     pthread_t *threads = NULL;
     // On récupère d'abord les informations du superblock
-    struct super_block *sp = load_super_block(fd, nb_threads_for_sha1, &threads);
+    struct super_block *sp = load_super_block(fd, false, nb_threads_for_sha1, &threads);
     if (sp == NULL) {
         return res;
     }
@@ -745,7 +767,7 @@ int initialize_inode(int fd, size_t idx_inode, const char *name, uint32_t flags,
                      size_t nb_bitmaps, struct bitmap_block *bitmap, size_t byte_idx, size_t bit_idx) {
     pthread_t *threads = NULL;
     struct inode_block *file =
-        load_inode_block(fd, idx_inode, nb_bitmaps, nb_threads_for_sha1, &threads); // On load l'inode
+        load_inode_block(fd, idx_inode, false, nb_bitmaps, nb_threads_for_sha1, &threads); // On load l'inode
     if (file == NULL) {
         return EXIT_FAILURE;
     }
@@ -774,8 +796,8 @@ int allocate_free_inode(int fd, const char *name, size_t nb_bitmaps, size_t nb_i
 
     unsigned nb_threads_for_sha1 = 1; // Nombre de threads pour les vérifications
     pthread_t *threads = NULL;        // Threads de vérification des bitmaps
-    struct bitmap_block *current_bitmap =
-        load_bitmap_block(fd, num_current_bitmap, nb_threads_for_sha1, &threads); // Load du bitmap courant initial
+    struct bitmap_block *current_bitmap = load_bitmap_block(fd, num_current_bitmap, false, nb_threads_for_sha1,
+                                                            &threads); // Load du bitmap courant initial
 
     if (current_bitmap == NULL) { // Erreur du load
         return -1;
@@ -789,9 +811,9 @@ int allocate_free_inode(int fd, const char *name, size_t nb_bitmaps, size_t nb_i
                                  num_current_bitmap); // On cleanup le load du bitmap anciennement courant
 
             num_current_bitmap++; // On passe au nouveau bitmap
-            current_bitmap =
-                load_bitmap_block(fd, num_current_bitmap, nb_threads_for_sha1, &threads); // On load ce nouveau bitmap
-            if (current_bitmap == NULL) {                                                 // Erreur lors du load
+            current_bitmap = load_bitmap_block(fd, num_current_bitmap, false, nb_threads_for_sha1,
+                                               &threads); // On load ce nouveau bitmap
+            if (current_bitmap == NULL) {                 // Erreur lors du load
                 return -1;
             }
             current_byte = 0; // L'octet reviens à 0
@@ -830,7 +852,7 @@ int allocate_inode_block(int fd, const char *name) {
     pthread_t *threads = NULL;
 
     // On récupère d'abord les informations du superblock
-    struct super_block *sp = load_super_block(fd, nb_threads_for_sha1, &threads);
+    struct super_block *sp = load_super_block(fd, false, nb_threads_for_sha1, &threads);
     if (sp == NULL) {
         return -1;
     }
@@ -864,7 +886,8 @@ cleanup: // Cleanup partie
 int set_deallocated_allocatable_block(int fd, size_t idx, size_t nb_threads_for_sha1, size_t nb_bitmaps,
                                       size_t nb_inodes, struct bitmap_block *bitmap, size_t byte_num, size_t bit_num) {
     pthread_t *threads = NULL;
-    struct allocatable_block *b = load_allocatable_block(fd, idx, nb_bitmaps, nb_inodes, nb_threads_for_sha1, &threads);
+    struct allocatable_block *b =
+        load_allocatable_block(fd, idx, false, nb_bitmaps, nb_inodes, nb_threads_for_sha1, &threads);
     cleanup_threads(threads, nb_threads_for_sha1);
     set_dealloc_allocatable_block(b);
     bitmap->data.blocks[byte_num] = bitmap->data.blocks[byte_num] | (1 << (7 - bit_num)); // On désalloue le block
@@ -905,7 +928,7 @@ int deallocate_allocated_allocatable_blocks(int fd, int *block_addrs, size_t siz
                 get_hash_of(&current_bitmap->data, EFFECTIVE_BLOCK_SIZE, current_bitmap->info.hash);
                 cleanup_bitmap_block(fd, current_bitmap, num_current_bitmap);
             }
-            current_bitmap = load_bitmap_block(fd, num_bitmap, nb_threads_for_sha1, &threads);
+            current_bitmap = load_bitmap_block(fd, num_bitmap, false, nb_threads_for_sha1, &threads);
         }
         size_t byte_num = (block_addrs[i] % nb_blocks_per_bitmap) / CHAR_BIT;      // Numéro d'octet de l'adresse
         size_t bit_num = (block_addrs[i] % nb_blocks_per_bitmap) % CHAR_BIT;       // Numéro de bit de l'adresse
@@ -939,7 +962,7 @@ int deallocate_allocatable_blocks(int fd, int *block_addrs, size_t size) {
     }
     unsigned nb_threads_for_sha1 = 1;
     pthread_t *threads = NULL;
-    struct super_block *sp = load_super_block(fd, nb_threads_for_sha1, &threads);
+    struct super_block *sp = load_super_block(fd, false, nb_threads_for_sha1, &threads);
 
     size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
     size_t nb_inodes = sp->data.nb_i;
@@ -970,7 +993,7 @@ int initialize_allocatable_block(int fd, BLOCK_TYPE type_block, size_t idx_block
                                  size_t bit_idx) {
     pthread_t *threads = NULL;
     struct allocatable_block *b =
-        load_allocatable_block(fd, idx_block, nb_bitmaps, nb_inodes, nb_threads_for_sha1, &threads);
+        load_allocatable_block(fd, idx_block, false, nb_bitmaps, nb_inodes, nb_threads_for_sha1, &threads);
     if (b == NULL) {
         return EXIT_FAILURE;
     }
@@ -1014,8 +1037,8 @@ int *allocate_free_allocatable_blocks(int fd, size_t size, BLOCK_TYPE *type_bloc
     unsigned nb_threads_for_sha1 = 1;
     pthread_t *threads = NULL;
 
-    struct bitmap_block *current_bitmap =
-        load_bitmap_block(fd, num_current_bitmap, nb_threads_for_sha1, &threads); // On load le premier bitmap courant
+    struct bitmap_block *current_bitmap = load_bitmap_block(fd, num_current_bitmap, false, nb_threads_for_sha1,
+                                                            &threads); // On load le premier bitmap courant
     if (current_bitmap == NULL) {
         free(addrs);
         return NULL;
@@ -1033,7 +1056,7 @@ int *allocate_free_allocatable_blocks(int fd, size_t size, BLOCK_TYPE *type_bloc
             }
             cleanup_bitmap_block(fd, current_bitmap, num_current_bitmap);
             num_current_bitmap++; // On passe au nouveau bitmap
-            current_bitmap = load_bitmap_block(fd, num_current_bitmap, nb_threads_for_sha1, &threads);
+            current_bitmap = load_bitmap_block(fd, num_current_bitmap, false, nb_threads_for_sha1, &threads);
             if (current_bitmap == NULL) {
                 deallocate_allocatable_blocks(fd, addrs, size - nb_blocks_to_find);
                 free(addrs);
@@ -1087,7 +1110,7 @@ int *allocate_allocatable_block_list(int fd, size_t size, BLOCK_TYPE *block_type
     pthread_t *threads = NULL;
 
     // On récupère d'abord les informations du superblock
-    struct super_block *sp = load_super_block(fd, nb_threads_for_sha1, &threads);
+    struct super_block *sp = load_super_block(fd, false, nb_threads_for_sha1, &threads);
     if (sp == NULL) {
         return res;
     }
@@ -1113,5 +1136,221 @@ int *allocate_allocatable_block_list(int fd, size_t size, BLOCK_TYPE *block_type
 
 cleanup:
     cleanup_super_block(fd, sp);
+    return res;
+}
+
+/**
+ * Calcule le nombre de block d'un fichier pour une taille donnée
+ */
+size_t compute_nb_block_data_with_size(size_t size) {
+    if (size % EFFECTIVE_BLOCK_SIZE == 0) {
+        return size / EFFECTIVE_BLOCK_SIZE;
+    }
+    return ((size / EFFECTIVE_BLOCK_SIZE) + 1);
+}
+
+/**
+ * Calcule le nombre de bloc d'indirection simple à ajouter en fonction du nombre courant de blocs de données et du
+ * nombre de blocs de données à ajouter
+ */
+size_t compute_nb_simple_indirection_to_add(size_t current_datas, size_t nb_to_add) {
+    size_t before = current_datas <= INODE_NB_ADDRESS
+                        ? 0
+                        : ((current_datas - INODE_NB_ADDRESS - 1) / ADDRESS_BLOCK_LEN) + 1; // Nombre de blocs avant
+    size_t after =
+        (current_datas + nb_to_add <= INODE_NB_ADDRESS)
+            ? 0
+            : ((current_datas + nb_to_add - INODE_NB_ADDRESS - 1) / ADDRESS_BLOCK_LEN) + 1; // Nombre de blocs après
+    return after - before;
+}
+
+/**
+ * Calcule le nombre totale de blocs à ajouter en remplissant le booleen si un bloc de double indirection doit être
+ * ajouté, et le nombre de bloc d'indirection simple à ajouter
+ */
+size_t compute_nb_blocks_to_allocate(size_t nb_block_data, size_t nb_to_add, bool *has_double_to_add,
+                                     size_t *nb_simple) {
+    *has_double_to_add = nb_block_data <= INODE_NB_ADDRESS && nb_block_data + nb_to_add > INODE_NB_ADDRESS;
+    *nb_simple = compute_nb_simple_indirection_to_add(nb_block_data, nb_to_add);
+    return (*has_double_to_add ? 1 : 0) + *nb_simple + nb_to_add;
+}
+
+/**
+ * Renvoie la liste des types de blocs à ajouter
+ */
+BLOCK_TYPE *get_block_types(size_t nb_datas, bool has_double_to_add, size_t nb_simple) {
+    BLOCK_TYPE *types = malloc(sizeof(BLOCK_TYPE) * ((has_double_to_add ? 1 : 0) + nb_simple + nb_datas));
+    if (types == NULL) {
+        perror("Error when malloc block types");
+        return NULL;
+    }
+
+    unsigned idx_type = 0;
+    if (has_double_to_add) {
+        types[idx_type] = DoubleIndirection;
+        idx_type++;
+    }
+    for (unsigned i = 0; i < nb_simple; i++) {
+        types[idx_type] = SimpleIndirection;
+        idx_type++;
+    }
+    for (unsigned i = 0; i < nb_datas; i++) {
+        types[idx_type] = Data;
+        idx_type++;
+    }
+    return types;
+}
+
+/**
+ * Ecrit les adresses de blocs d'indirection simple dans le double
+ */
+int write_simple_indirection_blocks_into_double(int fd, struct inode_block *inode, int *addr_blocks,
+                                                size_t nb_threads_for_sha1, size_t offset, size_t nb_simple,
+                                                size_t nb_block_data) {
+    pthread_t *threads = NULL;
+    // On load le bloc de double indirection du fichier
+    struct address_block *double_block = (struct address_block *)load_block(fd, inode->data.double_interaction_block_nb,
+                                                                            false, nb_threads_for_sha1, &threads);
+    if (double_block == NULL) {
+        return EXIT_FAILURE;
+    }
+
+    // On calcule l'index de où commencer dans le bloc d'indirection double
+    size_t base_index =
+        (nb_block_data <= INODE_NB_ADDRESS) ? 0 : ((nb_block_data - INODE_NB_ADDRESS - 1) / ADDRESS_BLOCK_LEN) + 1;
+
+    cleanup_threads(threads, nb_threads_for_sha1);
+    for (unsigned i = 0; i < nb_simple; i++) {
+        double_block->address[base_index + i] = addr_blocks[offset + i]; // On remplit les adresses
+    }
+
+    get_hash_of(double_block->address, EFFECTIVE_BLOCK_SIZE, double_block->info.hash);        // On change le hash
+    cleanup_block(fd, (struct block *)double_block, inode->data.double_interaction_block_nb); // On cleanup le bloc
+    return EXIT_SUCCESS;
+}
+
+/**
+ * Ecrit les adresses de blocs de données direct de l'inode jusqu'au maximum possible
+ */
+size_t write_inode_direct_data_blocks(struct inode_block *inode, int *addr_blocks, size_t nb_block_data,
+                                      size_t nb_datas_to_add, size_t offset) {
+    unsigned nb_data_added = 0;
+
+    // On s'arrête à la fin ou au maximum que peut contenir l'inode
+    for (unsigned i = nb_block_data; i < MIN(INODE_NB_ADDRESS, nb_block_data + nb_datas_to_add); i++) {
+        inode->data.addresses[i] = addr_blocks[offset + nb_data_added];
+        nb_data_added++;
+    }
+
+    if (nb_data_added > 0) { // On change que si l'inode à changé
+        get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
+    }
+    return nb_data_added;
+}
+
+/**
+ * Ecrit les adresses des blocs de données dans les simples
+ */
+int write_data_blocks_into_simples(int fd, struct inode_block *inode, int *addr_blocks, size_t nb_threads_for_sha1,
+                                   size_t offset, size_t nb_to_add, size_t nb_data_added, size_t nb_block_data) {
+    pthread_t *threads;
+    struct address_block *double_block = (struct address_block *)load_block(
+        fd, inode->data.double_interaction_block_nb, true, nb_threads_for_sha1,
+        &threads); // On load le double block en lecture pour accéder aux blocs simples
+    if (double_block == NULL) {
+        return EXIT_FAILURE;
+    }
+
+    size_t num_simple =
+        (nb_block_data + nb_data_added - INODE_NB_ADDRESS) / ADDRESS_BLOCK_LEN; // Numéro courant du bloc simple
+    size_t num_data =
+        (nb_block_data + nb_data_added - INODE_NB_ADDRESS) % ADDRESS_BLOCK_LEN; // Numéro courant du bloc de données
+
+    pthread_t *threads_simple = NULL;
+    struct address_block *simple_block =
+        (struct address_block *)load_block(fd, double_block->address[num_simple], false, nb_threads_for_sha1,
+                                           &threads_simple); // On load le bloc simple courant
+    if (simple_block == NULL) {
+        cleanup_block(fd, (struct block *)double_block, inode->data.double_interaction_block_nb);
+        return EXIT_FAILURE;
+    }
+
+    for (unsigned i = 0; i < nb_to_add - nb_data_added; i++) { // Pour le reste de blocs de données à ajouter
+        if (i > 0 && num_data % ADDRESS_BLOCK_LEN == 0) {      // Si on doit passer à un nouveau bloc simple
+            get_hash_of(simple_block->address, EFFECTIVE_BLOCK_SIZE, simple_block->info.hash);
+            cleanup_block(fd, (struct block *)simple_block, double_block->address[num_simple]); // On cleanup l'ancien
+            num_simple++; // On change le numéro de simple au prochain
+            num_data = 0; // On remet le nombre de donnée à 0
+            simple_block = (struct address_block *)load_block(fd, double_block->address[num_simple], false,
+                                                              nb_threads_for_sha1, &threads_simple);
+            if (simple_block == NULL) {
+                cleanup_block(fd, (struct block *)double_block, inode->data.double_interaction_block_nb);
+                return false;
+            }
+        }
+        if (threads_simple != NULL) { // On cleanup les threads de vérification
+            cleanup_threads(threads_simple, nb_threads_for_sha1);
+            threads_simple = NULL;
+        }
+        simple_block->address[num_data] =
+            addr_blocks[offset + nb_data_added + i]; // On donne le bonne adresse à son bloc simple
+        num_data++;                                  // On passe au prochain bloc de données
+    }
+
+    get_hash_of(simple_block->address, EFFECTIVE_BLOCK_SIZE, simple_block->info.hash);
+
+    // On cleanup ce qui ne l'est pas encore
+    cleanup_block(fd, (struct block *)simple_block, double_block->address[num_simple]);
+    cleanup_threads(threads, nb_threads_for_sha1);
+    cleanup_block(fd, (struct block *)double_block, inode->data.double_interaction_block_nb);
+    return EXIT_SUCCESS;
+}
+
+int add_nb_block_data_to_file(int fd, struct inode_block *inode, unsigned nb_to_add) {
+    size_t nb_block_data =
+        compute_nb_block_data_with_size(inode->data.size); // Calcule du nombre de bloc de données courant
+    bool add_double;                                       // Vrai si on doit ajouter un bloc de double indirection
+    size_t nb_simple;                                      // Nombre de bloc d'indirection simple à ajouter
+    size_t nb_to_alloc =
+        compute_nb_blocks_to_allocate(nb_block_data, nb_to_add, &add_double, &nb_simple); // On calcule tout
+
+    BLOCK_TYPE *types = get_block_types(nb_to_add, add_double, nb_simple); // On récupère les types de blocs à ajouter
+    if (types == NULL) {
+        return EXIT_FAILURE;
+    }
+    int *addr_blocks = allocate_allocatable_block_list(
+        fd, nb_to_alloc, types); // On alloue les blocs de types et on récupère les adresses
+    free(types);
+    if (addr_blocks == NULL) {
+        return EXIT_FAILURE;
+    }
+
+    unsigned idx_addrs = 0; // Index de parcours dans le tableau d'adresses
+    if (add_double) {       // On ajoute le double si nécessaire
+        inode->data.double_interaction_block_nb = addr_blocks[idx_addrs];
+        get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
+        idx_addrs++;
+    }
+    size_t nb_threads_for_sha1 = 1;
+    if (nb_simple > 0 && write_simple_indirection_blocks_into_double(
+                             fd, inode, addr_blocks, nb_threads_for_sha1, idx_addrs, nb_simple,
+                             nb_block_data) == EXIT_FAILURE) { // On écrit les adresses de blocs simple dans les doubles
+        free(addr_blocks);
+        return EXIT_FAILURE;
+    }
+    idx_addrs += nb_simple; // On incrémente l'index d'adresses avec le nombre d'indirection simple ajoutées
+
+    unsigned nb_data_added = write_inode_direct_data_blocks(
+        inode, addr_blocks, nb_block_data, nb_to_add,
+        idx_addrs); // On écrit les adresses de blocs de données qui sont direct à l'inode
+
+    if (nb_data_added == nb_to_add) { // Si on a déjà tout ajouté
+        free(addr_blocks);
+        return EXIT_SUCCESS;
+    }
+    int res = write_data_blocks_into_simples(
+        fd, inode, addr_blocks, nb_threads_for_sha1, idx_addrs, nb_to_add, nb_data_added,
+        nb_block_data); // On écrit les adresses des blocs de données restants dans les blocs d'indirection simple
+    free(addr_blocks);
     return res;
 }
