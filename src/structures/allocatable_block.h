@@ -12,8 +12,6 @@
 
 #define ADDRESS_BLOCK_LEN 1000
 
-struct address_block_data {};
-
 struct address_block {
     struct block_info info;
     int address[ADDRESS_BLOCK_LEN];
