@@ -5,8 +5,6 @@ int run_command(struct command *command) {
         perror("Cannot run null command");
         return EXIT_FAILURE;
     }
-    int fd;
-    struct inode_block_with_address *inodewa;
     switch (command->command_type) {
         case Help:
             return help_cmd(command);
@@ -19,31 +17,12 @@ int run_command(struct command *command) {
             perror("TODO df command");
             return EXIT_FAILURE;
         case Cp:
-            fd = open(command->container_path, O_RDWR);
-            inodewa = get_inode_of_container(fd, command->args[0], true, true);
-            if (inodewa != NULL) {
-                cleanup_inode_block_with_address(fd, inodewa);
-            }
+            perror("TODO cp command");
             return EXIT_FAILURE;
         case Rm:
-            fd = open(command->container_path, O_RDWR);
-            inodewa = get_inode_of_container(fd, command->args[0], false, false);
-            if (inodewa != NULL) {
-                add_nb_block_data_to_file(fd, inodewa->inode, atoi(command->args[1]));
-                cleanup_inode_block_with_address(fd, inodewa);
-            } else {
-                printf("Test\n");
-            }
+            perror("TODO rm command");
             return EXIT_FAILURE;
         case Lock:
-            fd = open(command->container_path, O_RDWR);
-            inodewa = get_inode_of_container(fd, command->args[0], false, false);
-            if (inodewa != NULL) {
-                remove_nb_block_data_of_file(fd, inodewa->inode, atoi(command->args[1]));
-                cleanup_inode_block_with_address(fd, inodewa);
-            } else {
-                printf("Test\n");
-            }
             perror("TODO lock command");
             return EXIT_FAILURE;
         case Chmod:
