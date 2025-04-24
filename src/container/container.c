@@ -979,6 +979,8 @@ int deallocate_allocatable_blocks(int fd, int *block_addrs, size_t size) {
     sp->data.nb_l += nb_deallocated; // On a des blocs de libre en plus
     get_hash_of(&sp->data, EFFECTIVE_BLOCK_SIZE, sp->info.hash);
 
+    res = EXIT_SUCCESS;
+
 cleanup:
     cleanup_super_block(fd, sp);
     return res;
@@ -1306,7 +1308,14 @@ int write_data_blocks_into_simples(int fd, struct inode_block *inode, int *addr_
     return EXIT_SUCCESS;
 }
 
+/**
+ * Ajoute un certain nombre de block de données à un fichier si c'est possible (l'inode doit être lock en écriture)
+ * La taille du fichier est mise à la taille minimum du fichier avec ces blocs
+ */
 int add_nb_block_data_to_file(int fd, struct inode_block *inode, unsigned nb_to_add) {
+    if (nb_to_add == 0) {
+        return EXIT_SUCCESS;
+    }
     size_t nb_block_data =
         compute_nb_block_data_with_size(inode->data.size); // Calcule du nombre de bloc de données courant
     bool add_double;                                       // Vrai si on doit ajouter un bloc de double indirection
@@ -1352,5 +1361,241 @@ int add_nb_block_data_to_file(int fd, struct inode_block *inode, unsigned nb_to_
         fd, inode, addr_blocks, nb_threads_for_sha1, idx_addrs, nb_to_add, nb_data_added,
         nb_block_data); // On écrit les adresses des blocs de données restants dans les blocs d'indirection simple
     free(addr_blocks);
+
+    if (res == EXIT_SUCCESS) {
+        inode->data.size =
+            (nb_block_data + nb_to_add - 1) * EFFECTIVE_BLOCK_SIZE + 1; // Taille minimum du fichier à la fin
+        get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
+        return res;
+    }
+    return EXIT_SUCCESS;
+}
+
+/**
+ * Calcule le nombre de bloc d'indirection simple à enlever en fonction du nombre courant de blocs de données et du
+ * nombre de blocs de données à enlever
+ */
+size_t compute_nb_simple_indirection_to_remove(size_t current_datas, size_t nb_to_remove) {
+    size_t before = current_datas <= INODE_NB_ADDRESS
+                        ? 0
+                        : ((current_datas - INODE_NB_ADDRESS - 1) / ADDRESS_BLOCK_LEN) + 1; // Nombre de blocs avant
+    size_t after =
+        (current_datas - nb_to_remove <= INODE_NB_ADDRESS)
+            ? 0
+            : ((current_datas - nb_to_remove - INODE_NB_ADDRESS - 1) / ADDRESS_BLOCK_LEN) + 1; // Nombre de blocs après
+    return before - after;
+}
+
+/**
+ * Calcule le nombre totale de blocs à enlver en remplissant le booleen si un bloc de double indirection doit être
+ * enlevé, et le nombre de bloc d'indirection simple à enlever
+ */
+size_t compute_nb_blocks_to_desallocate(size_t nb_block_data, size_t nb_to_remove, bool *remove_double,
+                                        size_t *nb_simple_to_remove) {
+    *remove_double = nb_block_data > INODE_NB_ADDRESS && nb_block_data - nb_to_remove <= INODE_NB_ADDRESS;
+    *nb_simple_to_remove = compute_nb_simple_indirection_to_remove(nb_block_data, nb_to_remove);
+    return (*remove_double ? 1 : 0) + *nb_simple_to_remove + nb_to_remove;
+}
+
+/**
+ * Enlève les blocs de données restant du dernier bloc simple du fichier, en dimimuant le nombre de blocs
+ * de données à enlever et en ajoutant les adresses dans la liste en revois le nouvel index d'adresses
+ */
+ssize_t remove_remaining_datas_of_simple_block(int fd, struct address_block *double_block, int *addresses,
+                                               size_t nb_block_data, size_t nb_simple, size_t nb_simple_to_remove,
+                                               size_t *nb_datas_to_remove) {
+    size_t idx_addrs = 0;
+    size_t nb_threads = 1;
+    pthread_t *threads = NULL;
+
+    int block_addr = double_block->address[nb_simple - nb_simple_to_remove - 1]; // Pour retenir l'adresse
+    struct address_block *simple_block = (struct address_block *)load_block(
+        fd, block_addr, false, nb_threads, &threads); // On load le bloc d'indirection simple
+    if (simple_block == NULL) {
+        return -1;
+    }
+    int end = ((nb_block_data - INODE_NB_ADDRESS) % ADDRESS_BLOCK_LEN == 0 || nb_simple_to_remove > 0)
+                  ? ADDRESS_BLOCK_LEN
+                  : (nb_block_data - INODE_NB_ADDRESS) % ADDRESS_BLOCK_LEN; // On calcule là où commence la fin du bloc
+    int deb = (*nb_datas_to_remove > end) ? 0 : end - *nb_datas_to_remove;  // On calcule en conséquence le début
+
+    cleanup_threads(threads, nb_threads);
+
+    for (unsigned i = deb; i < end; i++) {               // Pour toutes les adresses à enlever sur ce bloc simple
+        addresses[idx_addrs] = simple_block->address[i]; // On retiens l'adresse dans la liste
+        idx_addrs++;
+        simple_block->address[i] = -1; // On passe l'adresse à -1
+        (*nb_datas_to_remove)--;
+    }
+
+    get_hash_of(simple_block->address, EFFECTIVE_BLOCK_SIZE, simple_block->info.hash); // On update le hash
+    cleanup_block(fd, (struct block *)simple_block, block_addr);                       // On cleanup le bloc
+
+    return idx_addrs;
+}
+
+/**
+ * Enlève les blocs d'indirections simple et leur données associés du bloc double en changeant en même temps le dernier
+ * bloc simple, remplis la liste d'adresse avec les adresses à dealloc et renvoie le nouvel index pour cette même
+ * adresse
+ */
+ssize_t remove_simple_addresses_of_double_block(int fd, struct inode_block *inode, int *addresses, size_t nb_block_data,
+                                                size_t nb_simple_to_remove, bool remove_double,
+                                                size_t *nb_datas_to_remove) {
+    size_t idx_addrs = 0;
+    size_t nb_simple =
+        ((nb_block_data - INODE_NB_ADDRESS - 1) / ADDRESS_BLOCK_LEN) + 1; // Nombre de bloc simple pour le fichier
+    size_t double_address =
+        inode->data.double_interaction_block_nb; // On retiens l'adresse du bloc d'indirection double
+    size_t nb_threads = 1;
+
+    pthread_t *threads = NULL;
+    struct address_block *double_block = (struct address_block *)load_block(
+        fd, double_address, false, nb_threads, &threads); // On load le bloc d'indirection double
+    if (double_block == NULL) {
+        return -1;
+    }
+
+    if (remove_double) {
+        addresses[idx_addrs] = double_address; // On retiens l'adresse pour dealloc le bloc d'indirection double
+        idx_addrs++;
+        inode->data.double_interaction_block_nb = -1; // On passe l'adresse du bloc d'indirection double de l'inode à -1
+        get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash); // On change le hash
+    }
+
+    for (unsigned i = nb_simple - nb_simple_to_remove; i < nb_simple;
+         ++i) {                                          // Pour tout les blocs d'indirection simple à enlever
+        addresses[idx_addrs] = double_block->address[i]; // On retiens l'adresse à dealloc
+        idx_addrs++;
+        pthread_t *simple_threads = NULL;
+
+        struct address_block *simple_block = (struct address_block *)load_block(
+            fd, double_block->address[i], true, nb_threads, &simple_threads); // On load le  bloc d'indirection simple
+
+        unsigned limit = ADDRESS_BLOCK_LEN;
+        if (i == nb_simple - 1 && (nb_block_data - INODE_NB_ADDRESS) % ADDRESS_BLOCK_LEN !=
+                                      0) { // Si le premier bloc d'indirection simple en partant de la fin et qu'il
+                                           // n'est pas totalement remplit
+            limit = (nb_block_data - INODE_NB_ADDRESS) % ADDRESS_BLOCK_LEN;
+        }
+
+        for (unsigned j = 0; j < limit; ++j) { // Pour tout les blocs de données du bloc d'indirection simple à enlever
+            addresses[idx_addrs] = simple_block->address[j]; // On retiens l'adresse du bloc de données
+            idx_addrs++;
+            (*nb_datas_to_remove)--; // On décrémente le nombre de blocs de données à enlever
+        }
+
+        cleanup_threads(simple_threads, nb_threads);
+        cleanup_block(fd, (struct block *)simple_block, double_block->address[i]);
+        double_block->address[i] = -1; // On enlève l'adresse du bloc d'indirection simple
+    }
+
+    cleanup_threads(threads, nb_threads);
+
+    if (nb_simple_to_remove > 0) { // Si on a enlevé des blocs d'indirection simple
+        get_hash_of(double_block->address, EFFECTIVE_BLOCK_SIZE,
+                    double_block->info.hash); // On update le hash du bloc double
+    }
+
+    if (*nb_datas_to_remove > 0 &&
+        nb_simple_to_remove <
+            nb_simple) { // Si il reste des blocs à enlever et qu'il reste des blocs d'indirection simple
+        idx_addrs += remove_remaining_datas_of_simple_block(fd, double_block, addresses + idx_addrs, nb_block_data,
+                                                            nb_simple, nb_simple_to_remove, nb_datas_to_remove);
+    }
+
+    cleanup_block(fd, (struct block *)double_block, double_address); // On cleanup le bloc double loead
+    return idx_addrs;
+}
+
+/**
+ * Enlève les blocs d'adresses de l'inode directement, en donnant les adresses dans la liste d'adresses
+ * et en revoyant le nouveau indice d'index de cette liste
+ */
+ssize_t remove_inode_direct_addresses(struct inode_block *inode, int *addresses, size_t nb_block_data,
+                                      size_t nb_to_remove) {
+    size_t idx_addrs = 0;
+    size_t end = nb_block_data <= INODE_NB_ADDRESS
+                     ? nb_block_data
+                     : INODE_NB_ADDRESS; // On calcule la limite des adresses à enlever de l'inode
+
+    for (unsigned i = end - nb_to_remove; i < end; i++) { // Pour toutes les adresses à enlever
+        addresses[idx_addrs] = inode->data.addresses[i];  // On la retiens dans la liste
+        idx_addrs++;
+        inode->data.addresses[i] = -1; // On update l'adresse à -1
+    }
+    get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash); // On change le hash
+    return idx_addrs;
+}
+
+/**
+ * Renvoie la liste des adresses de blocs à désallouer
+ */
+int *get_addresses_to_desallocate(int fd, struct inode_block *inode, size_t nb_block_data, size_t nb_to_remove,
+                                  bool remove_double, size_t nb_simple_to_remove, size_t nb_to_desalloc) {
+    int *addresses = malloc(sizeof(int) * nb_to_desalloc); // On alloue une liste d'adresses
+    if (!addresses) {
+        fprintf(stderr, "Error when malloc addresses to desallocate.\n");
+        return NULL;
+    }
+    size_t idx_addrs = 0;                     // Index de l'adresse
+    size_t nb_datas_to_remove = nb_to_remove; // Nombre de blocs de données restant à enlever
+
+    if (nb_block_data > INODE_NB_ADDRESS) {
+        // On enlève d'abord les blocs d'indirection simple des double, ainsi que leur blocs de données
+        ssize_t res = remove_simple_addresses_of_double_block(fd, inode, addresses + idx_addrs, nb_block_data,
+                                                              nb_simple_to_remove, remove_double, &nb_datas_to_remove);
+        if (res == -1) {
+            free(addresses);
+            return NULL;
+        }
+        // On augmente l'index avec le nombre de blocs déjà mis
+        idx_addrs += res;
+    }
+    if (nb_datas_to_remove > 0) {
+        // On enlève enfin les blocs données de l'inode directement
+        ssize_t res = remove_inode_direct_addresses(inode, addresses + idx_addrs, nb_block_data, nb_datas_to_remove);
+        if (res == -1) {
+            free(addresses);
+            return NULL;
+        }
+        idx_addrs += res; // On augmente encore l'index
+    }
+    return addresses;
+}
+
+/**
+ * Enlève nb bloc de données du fichier donné
+ * La taille du fichier est mise au maximum qu'il peut contenir maintenant
+ */
+int remove_nb_block_data_of_file(int fd, struct inode_block *inode, size_t nb_to_remove) {
+    if (nb_to_remove == 0) { // Si rien à enlevé
+        return EXIT_SUCCESS;
+    }
+    size_t nb_block_data =
+        compute_nb_block_data_with_size(inode->data.size); // Calcule du nombre de bloc de données courant
+    if (nb_block_data < nb_to_remove) { // Si il y a plus de blocs à enlever que de blocs de données
+        fprintf(stderr, "Cannot remove more data blocks than the file have.\n");
+        return EXIT_FAILURE;
+    }
+    // On calcule les données nécessaires pour retirer les blocs
+    bool remove_double;
+    size_t nb_simple_to_remove;
+    size_t nb_to_desalloc = compute_nb_blocks_to_desallocate(nb_block_data, nb_to_remove, &remove_double,
+                                                             &nb_simple_to_remove); // On calcule tout
+
+    // On récupère les adresses
+    int *adresses_to_desalloc = get_addresses_to_desallocate(fd, inode, nb_block_data, nb_to_remove, remove_double,
+                                                             nb_simple_to_remove, nb_to_desalloc);
+    if (adresses_to_desalloc == NULL) {
+        return EXIT_FAILURE;
+    }
+    qsort(adresses_to_desalloc, nb_to_desalloc, sizeof(int), compare_ints); // On trie les adresses pour les désallouer
+    int res = deallocate_allocatable_blocks(fd, adresses_to_desalloc, nb_to_desalloc); // On désalloue les blocs
+    free(adresses_to_desalloc);
+
+    inode->data.size =
+        (nb_block_data - nb_to_remove) * EFFECTIVE_BLOCK_SIZE; // On augment au nombre maximum de données du bloc
+    get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash); // On change le hash
     return res;
 }

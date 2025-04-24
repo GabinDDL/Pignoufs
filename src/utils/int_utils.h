@@ -9,7 +9,7 @@
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
 bool is_numeric(const char *str);
-int comparer(const void *a, const void *b);
+int compare_ints(const void *a, const void *b);
 bool is_sorted(int *t, size_t size);
 
 #endif // INT_UTILS_H

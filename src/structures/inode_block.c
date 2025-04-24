@@ -175,10 +175,10 @@ int destroy_write_semaphore(struct inode_block *i) {
 
 void wait_read(struct inode_block *i) {
     i->data.nb_readers++;
-    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
     if (i->data.nb_readers == 1) {
         sem_wait(&i->data.write_semaphore);
     }
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void signal_read(struct inode_block *i) {
