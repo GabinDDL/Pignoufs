@@ -1,6 +1,4 @@
 #include "container.h"
-#include <stddef.h>
-#include <sys/mman.h>
 
 /**
  * Arguments de threads qui représente une rangée de blocs
@@ -635,6 +633,16 @@ struct block *load_block(int fd, size_t addr, bool to_read, unsigned nb_threads,
     return b;
 }
 
+void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *inodewa) {
+    if (inodewa->is_read) {
+        signal_read(inodewa->inode);
+    } else {
+        signal_write(inodewa->inode);
+    }
+    cleanup_block(fd, (struct block *)inodewa->inode, inodewa->addr);
+    free(inodewa);
+}
+
 /**
  * Renvoie si il existe, l'inode du ficher de nom "name" en parcourant les inodes
  * et renvoie cet inode avec son adresse, et lock en lecture ou en écriture sur
@@ -657,18 +665,29 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, size_
         if (inode == NULL) {
             return NULL;
         }
-        if (is_existing_file(inode)) {                 // Si c'est un fichier existant
-            if (strcmp(name, inode->data.name) == 0) { // Si le fichier a le même nom
+        if (is_existing_file(inode)) {            // Si c'est un fichier existant
+            if (is_same_name_file(inode, name)) { // Si le fichier a le même nom
                 struct inode_block_with_address *res = malloc(sizeof(struct inode_block_with_address));
+                if (res == NULL) {
+                    fprintf(stderr, "Error when allocating inode block address\n");
+                    return NULL;
+                }
                 res->addr = addr;
                 res->inode = inode;
+                res->is_read = to_read;
                 cleanup_threads(threads, nb_threads_for_sha1); // On cleanup les threads de vérification
                 if (!to_read) {
-                    unlock_block_range(fd, addr, 1);      //  On doit delock une première fois en lecture
-                    lock_block_range(fd, false, addr, 1); // Pour le relock en écriture
-                    wait_write(inode);                    // On lock en écriture pour le fichier lui même
+                    wait_write(inode); // On lock en écriture pour le fichier lui même
                 } else {
-                    wait_read(inode); // On lock en lecture pour le fichier
+                    wait_read(inode);                    // On lock en lecture pour le fichier
+                    unlock_block_range(fd, addr, 1);     //  On doit delock une première fois en lecture
+                    lock_block_range(fd, true, addr, 1); // Pour le relock en lecture
+                    if (!is_existing_file(inode) || !is_same_name_file(inode, name)) {
+                        fprintf(stderr, "The file was modified before relocking it\n");
+                        cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
+                        cleanup_inode_block_with_address(fd, res);
+                        return NULL;
+                    }
                 }
                 return res;
             }
@@ -677,7 +696,8 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, size_
         cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
         cleanup_inode_block(fd, inode, i, nb_bitmaps);
     }
-    return NULL; // On renvoie NULL si le fichier n'a pas été trouvé
+    errno = ENOENT; // On change l'errno
+    return NULL;    // On renvoie NULL si le fichier n'a pas été trouvé
 }
 
 /**
@@ -718,16 +738,12 @@ cleanup:
     return res;
 }
 
-int deallocate_inode_block(int fd, const char *name) {
+/**
+ * Désalloue le block d'inode à l'addresse addr si il est valide dans les bitmaps en diminuant le nombre de fichiers
+ * alloués en donnant le nom du fichier et le superblock du conteneur
+ */
+int deallocate_inode_block(int fd, const char *name, struct super_block *sp) {
     int res = EXIT_FAILURE;
-    unsigned nb_threads_for_sha1 = 1;
-    pthread_t *threads = NULL;
-    // On récupère d'abord les informations du superblock
-    struct super_block *sp = load_super_block(fd, false, nb_threads_for_sha1, &threads);
-    if (sp == NULL) {
-        return res;
-    }
-
     size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
     size_t nb_inodes = sp->data.nb_i;
     size_t nb_files = sp->data.nb_f;
@@ -736,26 +752,20 @@ int deallocate_inode_block(int fd, const char *name) {
     if (inodewa == NULL || !is_existing_file(inodewa->inode) ||
         strcmp(inodewa->inode->data.name, name) != 0) { // Le fichier n'existe pas ou a été modifié entre temps
         perror("Cannot deallocate non existing file");
-        cleanup_threads(threads, nb_threads_for_sha1);
         goto cleanup;
     }
 
     if (deallocate_allocated_inode(fd, inodewa, nb_bitmaps, nb_inodes) == EXIT_FAILURE) { // On désalloue l'inode
-        cleanup_threads(threads, nb_threads_for_sha1);
         goto cleanup;
     }
-    cleanup_threads(threads, nb_threads_for_sha1);
     sp->data.nb_f--; // On a un fichier en moins
     get_hash_of(&sp->data, EFFECTIVE_BLOCK_SIZE, sp->info.hash);
     res = EXIT_SUCCESS;
 
 cleanup:
     if (inodewa != NULL) {
-        signal_write(inodewa->inode);
-        cleanup_inode_block(fd, inodewa->inode, inodewa->addr - 1 - nb_bitmaps, nb_bitmaps);
-        free(inodewa);
+        cleanup_inode_block_with_address(fd, inodewa);
     }
-    cleanup_super_block(fd, sp);
     return res;
 }
 
@@ -787,6 +797,10 @@ int initialize_inode(int fd, size_t idx_inode, const char *name, uint32_t flags,
     return EXIT_SUCCESS;
 }
 
+/**
+ * Alloue un block d'inode dans les bitmaps en augmentant le nombre de fichiers alloués en donnant son nom et le
+ * superblock du conteneur
+ */
 int allocate_free_inode(int fd, const char *name, size_t nb_bitmaps, size_t nb_inodes) {
     size_t nb_blocks_per_bitmap = get_nb_blocks_per_bitmap(); // Nombre de blocs par bitmap
     size_t num_current_bitmap =
@@ -846,38 +860,22 @@ int allocate_free_inode(int fd, const char *name, size_t nb_bitmaps, size_t nb_i
     return -1;
 }
 
-int allocate_inode_block(int fd, const char *name) {
-    int res = -1;
-    unsigned nb_threads_for_sha1 = 1;
-    pthread_t *threads = NULL;
-
-    // On récupère d'abord les informations du superblock
-    struct super_block *sp = load_super_block(fd, false, nb_threads_for_sha1, &threads);
-    if (sp == NULL) {
-        return -1;
-    }
-
+int allocate_inode_block(int fd, const char *name, struct super_block *sp) {
     if (sp->data.nb_i <= sp->data.nb_f) { // Si il y a déjà trop de fichiers alloués
         fprintf(stderr, "Cannot allocate more than %d file on your system.\n", sp->data.nb_i);
-        cleanup_threads(threads, nb_threads_for_sha1);
-        goto cleanup;
+        return -1;
     }
     size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_a - sp->data.nb_i;
     size_t nb_inodes = sp->data.nb_i;
 
     int addr = allocate_free_inode(fd, name, nb_bitmaps, nb_inodes); // On essaye d'allouer une adresse d'inode
-    cleanup_threads(threads, nb_threads_for_sha1);                   // On attend la fin des threads de vérification
     if (addr == -1) {                                                // Le bloc n'a pas été alloué
-        goto cleanup;
+        return -1;
     }
     sp->data.nb_f += 1; // On augment le nombre de fichier alloués
     get_hash_of(&sp->data, EFFECTIVE_BLOCK_SIZE, sp->info.hash);
 
-    res = addr;
-
-cleanup: // Cleanup partie
-    cleanup_super_block(fd, sp);
-    return res;
+    return addr;
 }
 
 /**
@@ -1316,6 +1314,7 @@ int add_nb_block_data_to_file(int fd, struct inode_block *inode, unsigned nb_to_
     if (nb_to_add == 0) {
         return EXIT_SUCCESS;
     }
+    int res = EXIT_FAILURE;
     size_t nb_block_data =
         compute_nb_block_data_with_size(inode->data.size); // Calcule du nombre de bloc de données courant
     bool add_double;                                       // Vrai si on doit ajouter un bloc de double indirection
@@ -1344,8 +1343,7 @@ int add_nb_block_data_to_file(int fd, struct inode_block *inode, unsigned nb_to_
     if (nb_simple > 0 && write_simple_indirection_blocks_into_double(
                              fd, inode, addr_blocks, nb_threads_for_sha1, idx_addrs, nb_simple,
                              nb_block_data) == EXIT_FAILURE) { // On écrit les adresses de blocs simple dans les doubles
-        free(addr_blocks);
-        return EXIT_FAILURE;
+        goto cleanup;
     }
     idx_addrs += nb_simple; // On incrémente l'index d'adresses avec le nombre d'indirection simple ajoutées
 
@@ -1354,21 +1352,21 @@ int add_nb_block_data_to_file(int fd, struct inode_block *inode, unsigned nb_to_
         idx_addrs); // On écrit les adresses de blocs de données qui sont direct à l'inode
 
     if (nb_data_added == nb_to_add) { // Si on a déjà tout ajouté
-        free(addr_blocks);
-        return EXIT_SUCCESS;
+        res = EXIT_SUCCESS;
+        goto cleanup;
     }
-    int res = write_data_blocks_into_simples(
+    res = write_data_blocks_into_simples(
         fd, inode, addr_blocks, nb_threads_for_sha1, idx_addrs, nb_to_add, nb_data_added,
         nb_block_data); // On écrit les adresses des blocs de données restants dans les blocs d'indirection simple
-    free(addr_blocks);
 
+cleanup:
     if (res == EXIT_SUCCESS) {
         inode->data.size =
             (nb_block_data + nb_to_add - 1) * EFFECTIVE_BLOCK_SIZE + 1; // Taille minimum du fichier à la fin
         get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
-        return res;
     }
-    return EXIT_SUCCESS;
+    free(addr_blocks);
+    return res;
 }
 
 /**
@@ -1598,4 +1596,85 @@ int remove_nb_block_data_of_file(int fd, struct inode_block *inode, size_t nb_to
         (nb_block_data - nb_to_remove) * EFFECTIVE_BLOCK_SIZE; // On augment au nombre maximum de données du bloc
     get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash); // On change le hash
     return res;
+}
+
+/**
+ * Crée un nouvel inode du conteneur avec un nom, le verrouille en fonction de to_read et cleanup le superblock
+ * quand il a finis avec
+ */
+struct inode_block_with_address *create_inode_of_container(int fd, const char *name, bool to_read,
+                                                           struct super_block *sp) {
+    pthread_t *threads = NULL;
+    size_t nb_threads_for_sha1 = 1;
+
+    int addr = allocate_inode_block(fd, name, sp); // Récupère l'adresse du nouveau bloc d'inode
+    cleanup_super_block(fd, sp);                   // Cleanup le superblock
+
+    if (addr == -1) {
+        return NULL;
+    }
+    struct inode_block *inode =
+        (struct inode_block *)load_block(fd, addr, false, nb_threads_for_sha1, &threads); // Load l'inode
+    if (inode == NULL) {
+        return NULL;
+    }
+    cleanup_threads(threads, nb_threads_for_sha1);
+    if (!is_existing_file(inode) || !is_same_name_file(inode, name)) { // Si le fichier à changer entre temps, on arrête
+        fprintf(stderr, "The file was modified before waiting it.\n");
+        cleanup_block(fd, (struct block *)inode, addr);
+        return NULL;
+    }
+    if (to_read) { // Si on veut verrouiller en lecture
+        wait_read(inode);
+        unlock_block_range(fd, addr, 1);                                   // On unlock en écriture
+        lock_block_range(fd, true, addr, 1);                               // On relock en lecture
+        if (!is_existing_file(inode) || !is_same_name_file(inode, name)) { // Si le fichier a changé entre temps
+            fprintf(stderr, "The file was modified before waiting it.\n");
+            cleanup_block(fd, (struct block *)inode, addr);
+            return NULL;
+        }
+    } else {
+        wait_write(inode);
+    }
+
+    struct inode_block_with_address *inodewa =
+        malloc(sizeof(struct inode_block_with_address)); // On alloue la structure
+    if (inodewa == NULL) {
+        fprintf(stderr, "Error when allocating inode with addresss.\n");
+        return NULL;
+    }
+    inodewa->addr = addr;
+    inodewa->inode = inode;
+    inodewa->is_read = to_read;
+    return inodewa;
+}
+
+struct inode_block_with_address *get_inode_of_container(int fd, const char *name, bool can_create, bool to_read) {
+    size_t nb_threads_for_sha1 = 1;
+    pthread_t *threads = NULL;
+    struct super_block *sp = load_super_block(fd, false, nb_threads_for_sha1, &threads); // On load le superblock
+    if (sp == NULL) {
+        return NULL;
+    }
+    cleanup_threads(threads, nb_threads_for_sha1);
+    size_t nb_bitmaps = sp->data.nb_b - sp->data.nb_i - sp->data.nb_a - 1;
+    size_t nb_inodes = sp->data.nb_i;
+    size_t nb_files = sp->data.nb_f;
+    struct inode_block_with_address *inodewa =
+        get_inode_block(fd, name, nb_bitmaps, nb_inodes, nb_files, to_read); // On récupère l'inode si elle existe déjà
+    if (inodewa != NULL) {                                                   // Il existe déjà
+        cleanup_super_block(fd, sp);
+        return inodewa;
+    }
+    if (inodewa == NULL && errno != ENOENT) { // Si il y a eu une erreur autre que le fichier n'existe pas dedans
+        fprintf(stderr, "Error when searching the file.\n");
+        cleanup_super_block(fd, sp);
+        return NULL;
+    }
+    if (!can_create) { // Si on ne peut pas créer le fichier
+        fprintf(stderr, "The file %s doesn't exist in the container.\n", name);
+        cleanup_super_block(fd, sp);
+        return NULL;
+    }
+    return create_inode_of_container(fd, name, to_read, sp); // Renvoie la fichier créé
 }

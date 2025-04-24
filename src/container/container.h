@@ -24,6 +24,15 @@
 #define NB_THREAD_CAN_USE 4
 
 /**
+ * Structure d'une inode avec une adresse et si elle est destinée à être lue ou écrite
+ */
+struct inode_block_with_address {
+    struct inode_block *inode;
+    int addr;
+    bool is_read;
+};
+
+/**
  * Initialise le conteneur dans le fichier régulier à path, avec le nombre d'inodes et de blocs allouables
  */
 int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable);
@@ -33,17 +42,6 @@ int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable);
  * Démonte les sémaphores sinon
  */
 int manage_container_mount(char *path, bool mount);
-
-/**
- * Alloue un block d'inode dans les bitmaps en augmentant le nombre de fichiers alloués en donnant son nom
- */
-int allocate_inode_block(int fd, const char *name);
-
-/**
- * Désalloue le block d'inode à l'addresse addr si il est valide dans les bitmaps en diminuant le nombre de fichiers
- * alloués
- */
-int deallocate_inode_block(int fd, const char *name);
 
 /**
  * Alloue une liste de blocs allouables de taille size et renvoie les adresses
@@ -56,4 +54,14 @@ int *allocate_allocatable_block_list(int fd, size_t size, BLOCK_TYPE *types);
  */
 int deallocate_allocatable_blocks(int fd, int *block_addrs, size_t size);
 
+/**
+ * Renvoie l'inode de nom name, la crée si elle n'existe pas déjà et si can_create, en la verrouillant en fonction
+ * de to_read : si true en lecture, si false en écriture
+ */
+struct inode_block_with_address *get_inode_of_container(int fd, const char *name, bool can_create, bool to_read);
+
+/**
+ * Nettoie la structure d'inode en l'unlockant en même temps
+ */
+void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *inodewa);
 #endif // CONTAINER_H

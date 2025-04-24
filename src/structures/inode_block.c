@@ -202,3 +202,18 @@ void signal_write(struct inode_block *i) {
 bool is_existing_file(struct inode_block *i) {
     return (1U << (CHAR_BIT - 1) & (i->data.flags)) > 0;
 }
+
+bool is_same_name_file(struct inode_block *i, const char *name) {
+    unsigned tmp = 0;
+    for (unsigned i = 0; i < MIN(strlen(name), 2); i++) {
+        if (*name != '/') {
+            return false;
+        }
+        name++;
+        tmp++;
+    }
+    if (tmp != 2) {
+        return false;
+    }
+    return strcmp(name, i->data.name) == 0;
+}

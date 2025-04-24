@@ -2,6 +2,7 @@
 #define INODE_BLOCK_H
 
 #include "../utils/hash.h"
+#include "../utils/int_utils.h"
 #include "block_info.h"
 
 #include <limits.h>
@@ -114,5 +115,10 @@ void signal_write(struct inode_block *i);
  * Retourne true si le fichier est un fichier existant
  */
 bool is_existing_file(struct inode_block *i);
+
+/**
+ * Retourne true si le fichier correspond au nom donné
+ */
+bool is_same_name_file(struct inode_block *i, const char *name);
 
 #endif // INODE_BLOC_H
