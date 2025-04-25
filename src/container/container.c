@@ -1794,9 +1794,9 @@ int set_new_size_for_file(int fd, struct inode_block *inode, size_t block_needed
 }
 
 /**
- * Prepare l'inode a être écrit par un fichier, en donnant les adresses de tout le blocs à adresses
+ * Prepare l'inode a être écrit dedans en changeant sa taille, en donnant les adresses de tout le blocs à adresses
  */
-int prepare_inode_for_file_write(int fd, struct inode_block *inode, ssize_t file_size, int **addresses) {
+int prepare_inode_for_write(int fd, struct inode_block *inode, ssize_t file_size, int **addresses) {
     size_t blocks_needed = compute_nb_block_data_with_size(file_size); // On calcule le nombre de blocs nécessaire
 
     if (set_new_size_for_file(fd, inode, blocks_needed) != EXIT_SUCCESS) { // On set la nouvelle taille de fichier
@@ -1866,7 +1866,7 @@ int write_data_file_into_inode(int fd, const char *fic, struct inode_block *inod
     }
 
     int *addresses = NULL;
-    if (prepare_inode_for_file_write(fd, inode, file_size, &addresses) !=
+    if (prepare_inode_for_write(fd, inode, file_size, &addresses) !=
         EXIT_SUCCESS) { // On prépare l'inode à l'écriture du fichier
         goto cleanup;
     }
@@ -2002,6 +2002,86 @@ int write_data_inode_into_file(int fd, const char *fic, struct inode_block *inod
     munmap(map, inode->data.size);
     unlock_whole_file(fd_fic);
     close(fd_fic);
+
+    return EXIT_SUCCESS;
+}
+
+/**
+ * Ecrit les données des blocs de données aux adresses données en argument dans celles données aussi en arguments
+ */
+int write_inode_blocks_into_inode(int fd, int *to_read, int *to_write, size_t size, size_t nb_blocks) {
+
+    size_t byte_to_write = size; // Nombre des octets à écrire
+
+    for (unsigned i = 0; i < nb_blocks; i++) { // Pour tout les blocs à écrire
+        pthread_t *threads_write = NULL;
+        pthread_t *threads_read = NULL;
+        int nb_threads = 1;
+
+        struct data_block *data_block_to_write = (struct data_block *)load_block(
+            fd, to_write[i], false, nb_threads, &threads_write); // On load le bloc de donnée
+
+        if (data_block_to_write == NULL) {
+            return EXIT_FAILURE;
+        }
+
+        struct data_block *data_block_to_read = (struct data_block *)load_block(
+            fd, to_read[i], false, nb_threads, &threads_read); // On load le bloc de donnée
+
+        cleanup_threads(threads_write, nb_threads);
+        if (data_block_to_read == NULL) {
+            cleanup_block(fd, (struct block *)data_block_to_write, to_write[i]);
+            return EXIT_FAILURE;
+        }
+
+        size_t size_to_write = byte_to_write > EFFECTIVE_BLOCK_SIZE ? EFFECTIVE_BLOCK_SIZE
+                                                                    : byte_to_write; // On calcule la taille à écrire
+
+        if (byte_to_write < EFFECTIVE_BLOCK_SIZE) { // Si c'est le dernier bloc à écrire
+            set_init_data_block((struct allocatable_block *)
+                                    data_block_to_write); // On le réinitialise pour écraser les anciennes données
+        }
+
+        write_data_into_data_block(data_block_to_write, data_block_to_read->data,
+                                   size_to_write);                           // On écrit les données dans le bloc
+        cleanup_block(fd, (struct block *)data_block_to_write, to_write[i]); // On cleanup le bloc
+
+        cleanup_threads(threads_read, nb_threads);
+        cleanup_block(fd, (struct block *)data_block_to_read, to_read[i]);
+
+        byte_to_write -= size_to_write; // On diminue le nombre restant d'octets à écrire
+    }
+
+    return EXIT_SUCCESS;
+}
+
+int write_data_inode_into_inode(int fd, struct inode_block *to_read, struct inode_block *to_write) {
+    int *addrs_write = NULL;
+    if (prepare_inode_for_write(fd, to_write, to_read->data.size, &addrs_write) !=
+        EXIT_SUCCESS) { // On prépare l'inode à l'écriture du fichier
+        return EXIT_FAILURE;
+    }
+
+    size_t nb_blocks = compute_nb_block_data_with_size(to_read->data.size); // On calcule le nombre de blocs à lire
+    int *addrs_read = get_nb_last_data_blocks_addresses_of_file(fd, to_read, nb_blocks);
+    if (addrs_read == NULL) {
+        free(addrs_write);
+        return EXIT_FAILURE;
+    }
+
+    if (write_inode_blocks_into_inode(fd, addrs_read, addrs_write, to_read->data.size, nb_blocks) !=
+        EXIT_SUCCESS) { // On écrit les blocs de données à lire dans ceux à écrire
+        free(addrs_read);
+        free(addrs_write);
+        return EXIT_FAILURE;
+    }
+
+    // Clean up
+    free(addrs_read);
+    free(addrs_write);
+
+    to_write->data.size = to_read->data.size;
+    get_hash_of(&to_write->data, EFFECTIVE_BLOCK_SIZE, to_write->info.hash);
 
     return EXIT_SUCCESS;
 }
