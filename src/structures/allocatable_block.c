@@ -1,5 +1,4 @@
 #include "allocatable_block.h"
-#include "block_info.h"
 
 struct allocatable_block *get_init_free_allocatable_block() {
     /* Mise en place de la structure */
