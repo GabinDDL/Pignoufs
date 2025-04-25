@@ -121,4 +121,9 @@ bool is_existing_file(struct inode_block *i);
  */
 bool is_same_name_file(struct inode_block *i, const char *name);
 
+/**
+ * Retourne true si c'est un nom de fichier du système
+ */
+bool is_system_name_file(const char *name);
+
 #endif // INODE_BLOC_H

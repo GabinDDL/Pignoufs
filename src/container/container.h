@@ -67,6 +67,16 @@ struct inode_block_with_address *get_inode_of_container(int fd, const char *name
 void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *inodewa);
 
 /**
+ * Renvoie le descripteur du conteneur ouvert en lecture
+ */
+int open_container_to_read(char *path);
+
+/**
+ * Renvoie le descripteur du conteneur ouvert en lecture et en écriture
+ */
+int open_container_to_read_write(char *path);
+
+/**
  * Ecrit toutes les données du fichier donné en argument si il est valide dans l'inode
  * si c'est possible
  */

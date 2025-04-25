@@ -342,9 +342,6 @@ pthread_t *update_sha1_for_a_bloc_range(struct block *blcks, size_t nb_blocks, s
     return threads;
 }
 
-/**
- * Renvoie le descripteur du conteneur ouvert en lecture
- */
 int open_container_to_read(char *path) {
     int fd = open(path, O_RDONLY);
     if (fd == -1) {
@@ -354,9 +351,6 @@ int open_container_to_read(char *path) {
     return fd;
 }
 
-/**
- * Renvoie le descripteur du conteneur ouvert en lecture et en écriture
- */
 int open_container_to_read_write(char *path) {
     int fd = open(path, O_RDWR);
     if (fd == -1) {
@@ -635,7 +629,11 @@ struct block *load_block(int fd, size_t addr, bool to_read, unsigned nb_threads,
 
 void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *inodewa) {
     if (inodewa->is_read) {
-        signal_read(inodewa->inode);
+        unlock_block_range(fd, inodewa->addr, EFFECTIVE_BLOCK_SIZE);
+        lock_block_range(fd, false, inodewa->addr, 1);
+        if (is_existing_file(inodewa->inode)) {
+            signal_read(inodewa->inode);
+        }
     } else {
         signal_write(inodewa->inode);
     }
@@ -653,6 +651,9 @@ void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *i
  */
 struct inode_block_with_address *get_inode_block(int fd, const char *name, size_t nb_bitmaps, size_t nb_inodes,
                                                  size_t nbf, bool to_read) {
+    if (!is_system_name_file(name)) {
+        return NULL;
+    }
     unsigned nb_threads_for_sha1 = 1;
     pthread_t *threads = NULL;
 

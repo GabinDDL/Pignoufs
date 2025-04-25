@@ -100,29 +100,24 @@ int set_last_modification_date_inode_block(struct inode_block *i) {
     return EXIT_SUCCESS;
 }
 
+bool is_system_name_file(const char *name) {
+    size_t name_length = strlen(name);
+    if (name_length <= 2 || name_length - 2 > INODE_NAME_LEN - 1) {
+        return false;
+    }
+    if (name[0] != '/' || name[1] != '/') {
+        return false;
+    }
+    return true;
+}
+
 int change_name_file(struct inode_block *inode, const char *name) {
-    int tmp = 0;
-    /* Suppression des '/' au début de la chaîne de charactère */
-    while ((*name == '/') && tmp < 3) {
-        name++;
-        tmp++;
-    }
-
-    if (tmp != 2) {
-        perror("No conform name !\n");
+    if (!is_system_name_file(name)) {
+        fprintf(stderr, "Name of file given is not a system name file.\n");
         return EXIT_FAILURE;
     }
-
-    if (*name == '\0') {
-        perror("Empty file name !\n");
-        return EXIT_FAILURE;
-    }
-
+    name = name + 2;
     size_t size = strlen(name);
-    if (size > INODE_NAME_LEN - 1) {
-        fprintf(stderr, "Too long inode name!\n");
-        return EXIT_FAILURE;
-    }
 
     for (size_t i = 0; i < size; i++) {
         // verifier la presence des '/' selon si rep ou fichier ***
@@ -178,6 +173,7 @@ void wait_read(struct inode_block *i) {
     if (i->data.nb_readers == 1) {
         sem_wait(&i->data.write_semaphore);
     }
+    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 5));
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
@@ -186,16 +182,19 @@ void signal_read(struct inode_block *i) {
     if (i->data.nb_readers == 0) {
         sem_post(&i->data.write_semaphore);
     }
+    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 5)));
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void wait_write(struct inode_block *i) {
     sem_wait(&i->data.write_semaphore);
+    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 4));
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void signal_write(struct inode_block *i) {
     sem_post(&i->data.write_semaphore);
+    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 4)));
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
