@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define NB_THREAD_CAN_USE 4
@@ -64,4 +65,10 @@ struct inode_block_with_address *get_inode_of_container(int fd, const char *name
  * Nettoie la structure d'inode en l'unlockant en même temps
  */
 void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *inodewa);
+
+/**
+ * Ecrit toutes les données du fichier donné en argument si il est valide dans l'inode
+ * si c'est possible
+ */
+int write_data_file_into_inode(int fd, const char *fic, struct inode_block *inode);
 #endif // CONTAINER_H

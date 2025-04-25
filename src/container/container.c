@@ -1,4 +1,5 @@
 #include "container.h"
+#include <sys/mman.h>
 
 /**
  * Arguments de threads qui représente une rangée de blocs
@@ -1677,4 +1678,180 @@ struct inode_block_with_address *get_inode_of_container(int fd, const char *name
         return NULL;
     }
     return create_inode_of_container(fd, name, to_read, sp); // Renvoie la fichier créé
+}
+
+/**
+ * Retourne les nb dernieres adresses de blocs de données du fichier donné en argument
+ */
+int *get_nb_last_data_blocks_addresses_of_file(int fd, struct inode_block *inode, size_t nb) {
+    size_t nb_datas = compute_nb_block_data_with_size(inode->data.size); // Nombre de blocs de données du fichier
+    if (nb_datas < nb) {                                                 // Si il y a moins de blocs que demandé
+        fprintf(stderr, "Cannot get more last data blocks than the file have.\n");
+        return NULL;
+    }
+    int *addresses = malloc(sizeof(int) * nb); // On alloue le nombre d'adresses nécessaires
+    if (addresses == NULL) {
+        fprintf(stderr, "Error when allocating addresses\n");
+        return NULL;
+    }
+    size_t idx_addrs = 0;                // Index de l'adresse
+    size_t idx_of_block = nb_datas - nb; // Index du bloc
+
+    for (unsigned i = idx_of_block; i < MIN(INODE_NB_ADDRESS, nb_datas); i++) { // Pour tout les blocs de l'inode
+        addresses[idx_addrs] = inode->data.addresses[i];                        // On sauvegarde l'adresse
+        idx_of_block++;                                                         // On augmente l'indice de bloc
+        idx_addrs++;                                                            // On augmente l'indice d'adresse
+    }
+    if (idx_addrs == nb) { // Si on a déjà pris tout les blocs
+        return addresses;
+    }
+    pthread_t *threads = NULL;
+    size_t nb_threads = 1;
+
+    size_t idx_in_double =
+        (idx_of_block - INODE_NB_ADDRESS) / ADDRESS_BLOCK_LEN; // L'index dans le bloc d'indirection double
+    struct address_block *double_block =
+        (struct address_block *)load_block(fd, inode->data.double_interaction_block_nb, true, nb_threads,
+                                           &threads); // On load le bloc d'indirection double
+    if (double_block == NULL) {
+        goto cleanup;
+    }
+    cleanup_threads(threads, nb_threads);
+    struct address_block *simple_block = NULL; // Bloc d'indirection simple
+    for (; idx_addrs < nb; idx_addrs++) {      // Pour toutes les adresses à sauvegarder restantes
+        size_t idx_in_simple =
+            (idx_of_block - INODE_NB_ADDRESS) % ADDRESS_BLOCK_LEN; // L'index du bloc d'indirection simple
+        if (idx_in_simple == 0 || simple_block == NULL) {          // Si nouveau bloc d'indirection simple à load
+            if (simple_block != NULL) {
+                // On unload le précédent
+                cleanup_threads(threads, nb_threads);
+                cleanup_block(fd, (struct block *)simple_block, double_block->address[idx_in_double]);
+                idx_in_double++; // On augment l'indice dans le bloc d'indirection double
+            }
+            simple_block =
+                (struct address_block *)load_block(fd, double_block->address[idx_in_double], true, nb_threads,
+                                                   &threads); // On reload un nouveau bloc d'indirection simple
+        }
+        addresses[idx_addrs] = simple_block->address[idx_in_simple]; // On sauvegarde l'adresse voulue
+        idx_of_block++;                                              // On incrémente l'index de bloc
+    }
+    cleanup_threads(threads, nb_threads);
+    cleanup_block(fd, (struct block *)simple_block, double_block->address[idx_in_double]);
+    return addresses;
+
+cleanup:
+    free(addresses);
+    return NULL;
+}
+
+/**
+ * Donne la taille de fichier du descripteur
+ */
+size_t get_file_size(int fd) {
+    struct stat st;
+    if (fstat(fd, &st) == -1) {
+        perror("fstat");
+        return -1;
+    }
+    return st.st_size;
+}
+
+/**
+ * Lock le fichier en entier en fonction du type de lock
+ */
+int lock_whole_file(int fd, short lock_type) {
+    size_t size = get_file_size(fd);
+    if (size == -1)
+        return -1;
+
+    struct flock fl = {
+        .l_type = lock_type,
+        .l_whence = SEEK_SET,
+        .l_start = 0,
+        .l_len = 0 // 0 signifie jusqu’à la fin du fichier
+    };
+    return fcntl(fd, F_SETLKW, &fl);
+}
+
+/**
+ * Unlock le fichier en entier
+ */
+int unlock_whole_file(int fd) {
+    struct flock fl = {.l_type = F_UNLCK, .l_whence = SEEK_SET, .l_start = 0, .l_len = 0};
+    return fcntl(fd, F_SETLK, &fl);
+}
+
+/**
+ * Met le fichier à la taille donnée en terme de bloc
+ */
+int set_new_size_for_file(int fd, struct inode_block *inode, size_t block_needed) {
+    size_t already_having_block = compute_nb_block_data_with_size(inode->data.size);
+    if (block_needed > already_having_block) {
+        return add_nb_block_data_to_file(fd, inode, block_needed - already_having_block);
+    } else if (block_needed < already_having_block) {
+        return remove_nb_block_data_of_file(fd, inode, already_having_block - block_needed);
+    }
+    return EXIT_SUCCESS;
+}
+
+int write_data_file_into_inode(int fd, const char *fic, struct inode_block *inode) {
+    int fd_fic = open(fic, O_RDONLY); // On récupère le descripteur du fichier en argument
+    if (fd_fic < 0) {
+        perror("Opening file");
+        return EXIT_FAILURE;
+    }
+    if (lock_whole_file(fd, F_RDLCK) < 0) { // On lock le fichier en entier
+        perror("Lock whole file");
+        close(fd_fic);
+        return EXIT_FAILURE;
+    }
+
+    ssize_t file_size = get_file_size(fd_fic); // On récupère sa taille
+    if (file_size == -1) {
+        goto cleanup;
+    }
+
+    size_t block_needed = compute_nb_block_data_with_size(file_size);     // On calcule le nombre de blocs nécessaire
+    if (set_new_size_for_file(fd, inode, block_needed) != EXIT_SUCCESS) { // On set la nouvelle taille
+        goto cleanup;
+    }
+    int *addresses = get_nb_last_data_blocks_addresses_of_file(
+        fd, inode, block_needed); // On récupère l'adresses de tout les blocs de données
+    if (addresses == NULL) {
+        goto cleanup;
+    }
+    char *map = mmap(NULL, file_size, PROT_READ, MAP_PRIVATE, fd_fic, 0); // On projette le fichier en entier
+    size_t byte_to_write = file_size;                                     // Le nombre d'octet restant à écrire
+    for (unsigned i = 0; i < block_needed; i++) {                         // Pour tout les blocs de données à écrire
+        pthread_t *threads = NULL;
+        int nb_threads = 1;
+        struct data_block *data_block =
+            (struct data_block *)load_block(fd, addresses[i], false, nb_threads, &threads); // On load le bloc de donnée
+        cleanup_threads(threads, nb_threads);
+        size_t size_to_write = byte_to_write > EFFECTIVE_BLOCK_SIZE ? EFFECTIVE_BLOCK_SIZE
+                                                                    : byte_to_write; // On calcule la taille à écrire
+
+        if (byte_to_write < EFFECTIVE_BLOCK_SIZE) { // Si c'est le dernier bloc on le réécrie pour pas avoir les
+                                                    // dernières données du bloc
+            set_init_data_block((struct allocatable_block *)data_block);
+        }
+        write_data_into_data_block(data_block, map + (file_size - byte_to_write),
+                                   size_to_write);                   // On écrit les nouvelles donnés du bloc
+        cleanup_block(fd, (struct block *)data_block, addresses[i]); // On cleanup
+        byte_to_write -= size_to_write;                              // On retire les données écrites
+    }
+
+    // On cleanup tout
+    free(addresses);
+    unlock_whole_file(fd);
+    close(fd_fic);
+
+    inode->data.size = file_size;
+    get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
+    return EXIT_SUCCESS;
+
+cleanup:
+    unlock_whole_file(fd);
+    close(fd_fic);
+    return EXIT_FAILURE;
 }

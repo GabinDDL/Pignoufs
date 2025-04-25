@@ -1,4 +1,5 @@
 #include "allocatable_block.h"
+#include "block_info.h"
 
 struct allocatable_block *get_init_free_allocatable_block() {
     /* Mise en place de la structure */
@@ -67,4 +68,14 @@ int find_free_address(struct address_block *block) {
     }
 
     return -1;
+}
+
+int write_data_into_data_block(struct data_block *block, const char *data, size_t size) {
+    if (size > EFFECTIVE_BLOCK_SIZE) {
+        fprintf(stderr, "Cannot write more than a block can contain.\n");
+        return EXIT_FAILURE;
+    }
+    memcpy(block->data, data, size * sizeof(char));
+    get_hash_of(block->data, EFFECTIVE_BLOCK_SIZE, block->info.hash);
+    return EXIT_FAILURE;
 }

@@ -63,4 +63,9 @@ int set_address_at(struct address_block *a, size_t index, int addr);
  */
 int find_free_address(struct address_block *block);
 
+/*
+ * Ecrit data dans le bloc de donnée si c'est possible
+ */
+int write_data_into_data_block(struct data_block *block, const char *data, size_t size);
+
 #endif // ADDRESS_BLOCK_H
