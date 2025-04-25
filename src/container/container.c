@@ -1,5 +1,4 @@
 #include "container.h"
-#include <sys/mman.h>
 
 /**
  * Arguments de threads qui représente une rangée de blocs
@@ -1794,64 +1793,215 @@ int set_new_size_for_file(int fd, struct inode_block *inode, size_t block_needed
     return EXIT_SUCCESS;
 }
 
+/**
+ * Prepare l'inode a être écrit par un fichier, en donnant les adresses de tout le blocs à adresses
+ */
+int prepare_inode_for_file_write(int fd, struct inode_block *inode, ssize_t file_size, int **addresses) {
+    size_t blocks_needed = compute_nb_block_data_with_size(file_size); // On calcule le nombre de blocs nécessaire
+
+    if (set_new_size_for_file(fd, inode, blocks_needed) != EXIT_SUCCESS) { // On set la nouvelle taille de fichier
+        return EXIT_FAILURE;
+    }
+    *addresses = get_nb_last_data_blocks_addresses_of_file(
+        fd, inode, blocks_needed); // On récupère les adresses de bloc de données
+    if (addresses == NULL) {
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+}
+
+/**
+ * Ecrit les données du map du file dans les blocs de données aux adresses données
+ */
+int write_blocks_from_file_map(int fd, const char *map, ssize_t file_size, int *addresses, size_t blocks_needed) {
+    size_t byte_to_write = file_size; // Nombre des octets à écrire
+
+    for (unsigned i = 0; i < blocks_needed; i++) { // Pour tout les blocs à écrire
+        pthread_t *threads = NULL;
+        int nb_threads = 1;
+
+        struct data_block *data_block =
+            (struct data_block *)load_block(fd, addresses[i], false, nb_threads, &threads); // On load le bloc de donnée
+
+        if (data_block == NULL) {
+            return EXIT_FAILURE;
+        }
+
+        cleanup_threads(threads, nb_threads);
+
+        size_t size_to_write = byte_to_write > EFFECTIVE_BLOCK_SIZE ? EFFECTIVE_BLOCK_SIZE
+                                                                    : byte_to_write; // On calcule la taille à écrire
+
+        if (byte_to_write < EFFECTIVE_BLOCK_SIZE) { // Si c'est le dernier bloc à écrire
+            set_init_data_block(
+                (struct allocatable_block *)data_block); // On le réinitialise pour écraser les anciennes données
+        }
+
+        write_data_into_data_block(data_block, map + (file_size - byte_to_write),
+                                   size_to_write);                   // On écrit les données dans le bloc
+        cleanup_block(fd, (struct block *)data_block, addresses[i]); // On cleanup le bloc
+
+        byte_to_write -= size_to_write; // On diminue le nombre restant d'octets à écrire
+    }
+
+    return EXIT_SUCCESS;
+}
+
 int write_data_file_into_inode(int fd, const char *fic, struct inode_block *inode) {
-    int fd_fic = open(fic, O_RDONLY); // On récupère le descripteur du fichier en argument
+    int fd_fic = open(fic, O_RDONLY); // On récupère le descripteur de fichier en lecture seule
     if (fd_fic < 0) {
         perror("Opening file");
         return EXIT_FAILURE;
     }
+
     if (lock_whole_file(fd, F_RDLCK) < 0) { // On lock le fichier en entier
         perror("Lock whole file");
         close(fd_fic);
         return EXIT_FAILURE;
     }
 
-    ssize_t file_size = get_file_size(fd_fic); // On récupère sa taille
+    ssize_t file_size = get_file_size(fd_fic); // On récupère la taille du fichier
     if (file_size == -1) {
         goto cleanup;
     }
 
-    size_t block_needed = compute_nb_block_data_with_size(file_size);     // On calcule le nombre de blocs nécessaire
-    if (set_new_size_for_file(fd, inode, block_needed) != EXIT_SUCCESS) { // On set la nouvelle taille
+    int *addresses = NULL;
+    if (prepare_inode_for_file_write(fd, inode, file_size, &addresses) !=
+        EXIT_SUCCESS) { // On prépare l'inode à l'écriture du fichier
         goto cleanup;
     }
-    int *addresses = get_nb_last_data_blocks_addresses_of_file(
-        fd, inode, block_needed); // On récupère l'adresses de tout les blocs de données
-    if (addresses == NULL) {
+
+    char *map = mmap(NULL, file_size, PROT_READ, MAP_PRIVATE, fd_fic, 0); // On map le fichier en entier
+    if (map == MAP_FAILED) {
+        perror("Error when mapping the file");
+        free(addresses);
         goto cleanup;
     }
-    char *map = mmap(NULL, file_size, PROT_READ, MAP_PRIVATE, fd_fic, 0); // On projette le fichier en entier
-    size_t byte_to_write = file_size;                                     // Le nombre d'octet restant à écrire
-    for (unsigned i = 0; i < block_needed; i++) {                         // Pour tout les blocs de données à écrire
-        pthread_t *threads = NULL;
-        int nb_threads = 1;
-        struct data_block *data_block =
-            (struct data_block *)load_block(fd, addresses[i], false, nb_threads, &threads); // On load le bloc de donnée
-        cleanup_threads(threads, nb_threads);
-        size_t size_to_write = byte_to_write > EFFECTIVE_BLOCK_SIZE ? EFFECTIVE_BLOCK_SIZE
-                                                                    : byte_to_write; // On calcule la taille à écrire
 
-        if (byte_to_write < EFFECTIVE_BLOCK_SIZE) { // Si c'est le dernier bloc on le réécrie pour pas avoir les
-                                                    // dernières données du bloc
-            set_init_data_block((struct allocatable_block *)data_block);
-        }
-        write_data_into_data_block(data_block, map + (file_size - byte_to_write),
-                                   size_to_write);                   // On écrit les nouvelles donnés du bloc
-        cleanup_block(fd, (struct block *)data_block, addresses[i]); // On cleanup
-        byte_to_write -= size_to_write;                              // On retire les données écrites
+    size_t blocks_needed = compute_nb_block_data_with_size(file_size); // On calcule le nombre de blocs nécessaires
+    if (write_blocks_from_file_map(fd, map, file_size, addresses, blocks_needed) !=
+        EXIT_SUCCESS) { // On écrit ces blocs dans les blocs de données à partir de la projection du fichier
+        munmap(map, file_size);
+        free(addresses);
+        goto cleanup;
     }
 
-    // On cleanup tout
+    // Clean up
+    munmap(map, file_size);
     free(addresses);
     unlock_whole_file(fd);
     close(fd_fic);
 
     inode->data.size = file_size;
     get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
+
     return EXIT_SUCCESS;
 
 cleanup:
     unlock_whole_file(fd);
     close(fd_fic);
     return EXIT_FAILURE;
+}
+
+/**
+ * Prépare le fichier pour l'écriture de l'inode dans celui-ci, en mettant le descripteur dans fd_fic
+ * et la projection dans map
+ */
+int prepare_file_for_inode_write(const char *fic, size_t file_size, int *fd_fic, char **map) {
+    *fd_fic =
+        open(fic, O_RDWR | O_CREAT, 0644); // On l'ouvre pour le projeté et écrire dedans, et en le créant si il le faut
+    if (*fd_fic < 0) {
+        perror("Opening file");
+        return EXIT_FAILURE;
+    }
+
+    if (ftruncate(*fd_fic, file_size) < 0) { // On truncate le fichier pour qu'il soit de la bonne taille
+        perror("Truncate file");
+        close(*fd_fic);
+        return EXIT_FAILURE;
+    }
+
+    if (lock_whole_file(*fd_fic, F_WRLCK) < 0) { // On lock le fichier en entier
+        close(*fd_fic);
+        return EXIT_FAILURE;
+    }
+
+    *map = mmap(NULL, file_size, PROT_WRITE, MAP_SHARED, *fd_fic, 0); // On projette le fichier
+    if (*map == MAP_FAILED) {
+        perror("Error when mapping the file");
+        unlock_whole_file(*fd_fic);
+        close(*fd_fic);
+        return EXIT_FAILURE;
+    }
+
+    return EXIT_SUCCESS;
+}
+
+/**
+ * Ecrit les données aux adresses données dans le fichier projeté
+ */
+int write_inode_blocks_to_file_map(int fd, struct inode_block *inode, char *map, int *addresses, size_t nb_blocks) {
+    size_t byte_to_write = inode->data.size; // Le nombre d'octets à écrire
+
+    for (unsigned i = 0; i < nb_blocks; i++) { // Pour tout les blocs à lire
+        pthread_t *threads = NULL;
+        int nb_threads = 1;
+
+        struct data_block *data_block =
+            (struct data_block *)load_block(fd, addresses[i], true, nb_threads, &threads); // On load en lecture le bloc
+        if (data_block == NULL) {
+            return EXIT_FAILURE;
+        }
+
+        size_t size_to_write = (byte_to_write > EFFECTIVE_BLOCK_SIZE) ? EFFECTIVE_BLOCK_SIZE
+                                                                      : byte_to_write; // On calcule la taille à écrire
+
+        memcpy(map + (inode->data.size - byte_to_write), data_block->data,
+               size_to_write); // On copie les données dans la projection du fichier
+
+        // On cleanup
+        cleanup_threads(threads, nb_threads);
+        cleanup_block(fd, (struct block *)data_block, addresses[i]);
+
+        byte_to_write -= size_to_write; // On diminue le nombre restant d'octets à écrire
+    }
+
+    return EXIT_SUCCESS;
+}
+
+int write_data_inode_into_file(int fd, const char *fic, struct inode_block *inode) {
+    int fd_fic;                                                           // Descripteur du fichier à écrire
+    char *map;                                                            // Projection du fichier à écrire
+    size_t nb_blocks = compute_nb_block_data_with_size(inode->data.size); // On calcule le nombre de blocs à écrire
+
+    if (prepare_file_for_inode_write(fic, inode->data.size, &fd_fic, &map) !=
+        EXIT_SUCCESS) { // On prépare le fichier à écrire
+        return EXIT_FAILURE;
+    }
+
+    int *addresses =
+        get_nb_last_data_blocks_addresses_of_file(fd, inode, nb_blocks); // Adresses des blocs de données à lires
+    if (addresses == NULL) {
+        munmap(map, inode->data.size);
+        unlock_whole_file(fd_fic);
+        close(fd_fic);
+        return EXIT_FAILURE;
+    }
+
+    if (write_inode_blocks_to_file_map(fd, inode, map, addresses, nb_blocks) !=
+        EXIT_SUCCESS) { // On écrit les blocs de données dans le fichier
+        free(addresses);
+        munmap(map, inode->data.size);
+        unlock_whole_file(fd_fic);
+        close(fd_fic);
+        return EXIT_FAILURE;
+    }
+
+    // On cleanup tout
+    free(addresses);
+    munmap(map, inode->data.size);
+    unlock_whole_file(fd_fic);
+    close(fd_fic);
+
+    return EXIT_SUCCESS;
 }

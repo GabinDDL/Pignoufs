@@ -71,4 +71,11 @@ void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *i
  * si c'est possible
  */
 int write_data_file_into_inode(int fd, const char *fic, struct inode_block *inode);
+
+/**
+ * Ecrit toutes les données de l'inode donnée en argument dans le fichier si il est
+ * valide
+ */
+int write_data_inode_into_file(int fd, const char *fic, struct inode_block *inode);
+
 #endif // CONTAINER_H
