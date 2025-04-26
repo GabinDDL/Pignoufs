@@ -14,8 +14,7 @@ int run_command(struct command *command) {
             perror("TODO ls command");
             return EXIT_FAILURE;
         case Df:
-            perror("TODO df command");
-            return EXIT_FAILURE;
+            return df_cmd(command);
         case Cp:
             return cp_cmd(command);
         case Rm:

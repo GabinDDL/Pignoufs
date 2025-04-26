@@ -5,6 +5,7 @@
 #include "../command/cat.h"
 #include "../command/command.h"
 #include "../command/cp.h"
+#include "../command/df.h"
 #include "../command/help.h"
 #include "../command/mkfs.h"
 #include "../command/mount.h"
