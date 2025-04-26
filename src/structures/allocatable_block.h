@@ -68,4 +68,9 @@ int find_free_address(struct address_block *block);
  */
 int write_data_into_data_block(struct data_block *block, const char *data, size_t size);
 
+/*
+ * Ajoute data à partir de deb dans le bloc de donnée si c'est possible
+ */
+int add_data_into_data_block(struct data_block *block, const char *data, size_t deb, size_t size);
+
 #endif // ADDRESS_BLOCK_H
