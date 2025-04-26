@@ -17,7 +17,6 @@ int cat_cmd(struct command *c) {
     int fd = open_container_to_read_write(c->container_path);
     if (fd < 0) {
         close(fd);
-        perror("Erreur lors de l'ouverture du container !\n");
         return EXIT_FAILURE;
     }
 

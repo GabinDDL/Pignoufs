@@ -2093,7 +2093,7 @@ int print_inode_block(int fd, struct inode_block *inode) {
     int *addrs_read = get_nb_last_data_blocks_addresses_of_file(fd, inode, nb_blocks);
 
     if (addrs_read == NULL) {
-        perror("Impossible de récupérer les adresses des blocs de données !\n");
+        perror("Error while retrieving adress of data blocs !\n");
         return EXIT_FAILURE;
     }
 
@@ -2107,7 +2107,7 @@ int print_inode_block(int fd, struct inode_block *inode) {
             (struct data_block *)load_block(fd, addrs_read[i], false, nb_threads, &threads_read);
 
         if (data_block == NULL) {
-            perror("Impossible de charger le bloc ! \n");
+            perror("Error : load bloc ! \n");
             return EXIT_FAILURE;
         }
 
