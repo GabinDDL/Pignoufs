@@ -93,4 +93,10 @@ int write_data_inode_into_file(int fd, const char *fic, struct inode_block *inod
  */
 int write_data_inode_into_inode(int fd, struct inode_block *to_read, struct inode_block *to_write);
 
+/**
+ * Ajoute toutes les données du fichier donné en argument si il est valide dans l'inode
+ * si c'est possible
+ */
+int add_data_file_into_inode(int fd, const char *fic, struct inode_block *inode);
+
 #endif // CONTAINER_H

@@ -78,3 +78,13 @@ int write_data_into_data_block(struct data_block *block, const char *data, size_
     get_hash_of(block->data, EFFECTIVE_BLOCK_SIZE, block->info.hash);
     return EXIT_FAILURE;
 }
+
+int add_data_into_data_block(struct data_block *block, const char *data, size_t deb, size_t size) {
+    if (deb >= EFFECTIVE_BLOCK_SIZE || deb + size > EFFECTIVE_BLOCK_SIZE) {
+        fprintf(stderr, "Cannot write more than a block can contain.\n");
+        return EXIT_FAILURE;
+    }
+    memcpy(block->data + deb, data, size * sizeof(char));
+    get_hash_of(block->data, EFFECTIVE_BLOCK_SIZE, block->info.hash);
+    return EXIT_FAILURE;
+}
