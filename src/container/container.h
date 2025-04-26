@@ -7,6 +7,7 @@
 #include "../structures/block_info.h"
 #include "../structures/inode_block.h"
 #include "../structures/super_block.h"
+#include "../utils/int_utils.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -18,9 +19,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define NB_THREAD_CAN_USE 4
+
+/**
+ * Structure d'une inode avec une adresse et si elle est destinée à être lue ou écrite
+ */
+struct inode_block_with_address {
+    struct inode_block *inode;
+    int addr;
+    bool is_read;
+};
 
 /**
  * Initialise le conteneur dans le fichier régulier à path, avec le nombre d'inodes et de blocs allouables
@@ -32,5 +43,54 @@ int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable);
  * Démonte les sémaphores sinon
  */
 int manage_container_mount(char *path, bool mount);
+
+/**
+ * Alloue une liste de blocs allouables de taille size et renvoie les adresses
+ */
+int *allocate_allocatable_block_list(int fd, size_t size, BLOCK_TYPE *types);
+
+/**
+ * Désalloue une liste de blocs allouables si celle-ci est triée et les adresses valides
+ * et si elles le sont, désalloue celles qui sont non libres
+ */
+int deallocate_allocatable_blocks(int fd, int *block_addrs, size_t size);
+
+/**
+ * Renvoie l'inode de nom name, la crée si elle n'existe pas déjà et si can_create, en la verrouillant en fonction
+ * de to_read : si true en lecture, si false en écriture
+ */
+struct inode_block_with_address *get_inode_of_container(int fd, const char *name, bool can_create, bool to_read);
+
+/**
+ * Nettoie la structure d'inode en l'unlockant en même temps
+ */
+void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *inodewa);
+
+/**
+ * Renvoie le descripteur du conteneur ouvert en lecture
+ */
+int open_container_to_read(char *path);
+
+/**
+ * Renvoie le descripteur du conteneur ouvert en lecture et en écriture
+ */
+int open_container_to_read_write(char *path);
+
+/**
+ * Ecrit toutes les données du fichier donné en argument si il est valide dans l'inode
+ * si c'est possible
+ */
+int write_data_file_into_inode(int fd, const char *fic, struct inode_block *inode);
+
+/**
+ * Ecrit toutes les données de l'inode donnée en argument dans le fichier si il est
+ * valide
+ */
+int write_data_inode_into_file(int fd, const char *fic, struct inode_block *inode);
+
+/**
+ * Ecrit toutes les données de l'inode donnée en argument dans l'autre inode donnée en argument
+ */
+int write_data_inode_into_inode(int fd, struct inode_block *to_read, struct inode_block *to_write);
 
 #endif // CONTAINER_H

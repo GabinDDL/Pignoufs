@@ -2,8 +2,10 @@
 #define INODE_BLOCK_H
 
 #include "../utils/hash.h"
+#include "../utils/int_utils.h"
 #include "block_info.h"
 
+#include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +15,7 @@
 #define INODE_NAME_LEN 256
 #define INODE_NB_ADDRESS 900
 #define INODE_EXTENSION_SIZE 84
+#define MAX_INODE_SIZE 4003600000
 
 struct inode_block_data {
     uint32_t flags;
@@ -37,6 +40,11 @@ struct inode_block {
  * Retourne la valeur d'initialisation d'un bloc d'inode libre
  */
 struct inode_block *get_init_free_inode_block();
+
+/**
+ * Mise en place d'un inode désalloué
+ */
+int set_dealloc_file_inode_block(struct inode_block *i);
 
 /*
  * Retourne la valeur des flags correspondant aux arguments
@@ -102,5 +110,20 @@ void wait_write(struct inode_block *i);
  * Signale en écriture en laissant la place au prochain arrivant
  */
 void signal_write(struct inode_block *i);
+
+/**
+ * Retourne true si le fichier est un fichier existant
+ */
+bool is_existing_file(struct inode_block *i);
+
+/**
+ * Retourne true si le fichier correspond au nom donné
+ */
+bool is_same_name_file(struct inode_block *i, const char *name);
+
+/**
+ * Retourne true si c'est un nom de fichier du système
+ */
+bool is_system_name_file(const char *name);
 
 #endif // INODE_BLOC_H

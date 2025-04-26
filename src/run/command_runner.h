@@ -2,6 +2,7 @@
 #define COMMAND_RUNNER_H
 
 #include "../command/command.h"
+#include "../command/cp.h"
 #include "../command/help.h"
 #include "../command/mkfs.h"
 #include "../command/mount.h"

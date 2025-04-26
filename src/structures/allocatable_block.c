@@ -12,6 +12,11 @@ struct allocatable_block *get_init_free_allocatable_block() {
     return all_block;
 }
 
+int set_dealloc_allocatable_block(struct allocatable_block *a) {
+    a->info.type = AllocatableFree;
+    return EXIT_SUCCESS;
+}
+
 void set_init_data_block(struct allocatable_block *a) {
     a->info.type = Data;
     memset(a->data, 0, sizeof(a->data));
@@ -30,6 +35,22 @@ void set_init_double_indirection_block(struct allocatable_block *a) {
     get_hash_of(&a->data, EFFECTIVE_BLOCK_SIZE, a->info.hash);
 }
 
+int set_init_allocatable_block(struct allocatable_block *a, BLOCK_TYPE block_type) {
+    switch (block_type) {
+        case Data:
+            set_init_data_block(a);
+            return EXIT_SUCCESS;
+        case SimpleIndirection:
+            set_init_simple_indirection_block(a);
+            return EXIT_SUCCESS;
+        case DoubleIndirection:
+            set_init_double_indirection_block(a);
+            return EXIT_SUCCESS;
+        default:
+            return EXIT_FAILURE;
+    }
+}
+
 int set_address_at(struct address_block *a, size_t index, int addr) {
     if (index >= ADDRESS_BLOCK_LEN)
         return EXIT_FAILURE;
@@ -46,4 +67,14 @@ int find_free_address(struct address_block *block) {
     }
 
     return -1;
+}
+
+int write_data_into_data_block(struct data_block *block, const char *data, size_t size) {
+    if (size > EFFECTIVE_BLOCK_SIZE) {
+        fprintf(stderr, "Cannot write more than a block can contain.\n");
+        return EXIT_FAILURE;
+    }
+    memcpy(block->data, data, size * sizeof(char));
+    get_hash_of(block->data, EFFECTIVE_BLOCK_SIZE, block->info.hash);
+    return EXIT_FAILURE;
 }

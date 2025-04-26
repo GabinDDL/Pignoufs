@@ -14,22 +14,32 @@ struct inode_block *get_init_free_inode_block() {
     return ib_block;
 }
 
+int set_dealloc_file_inode_block(struct inode_block *i) {
+    // On laisse en place l'extension pour gérer la concurrence et ne pas avoir à remonter le block
+    memset(&i->data.flags, 0, sizeof(i->data.flags));
+    memset(&i->data.size, 0, sizeof(i->data.size));
+    memset(&i->data.creation_date, 0, sizeof(i->data.creation_date));
+    memset(&i->data.last_access_date, 0, sizeof(i->data.last_access_date));
+    memset(&i->data.last_modification_date, 0, sizeof(i->data.last_modification_date));
+    memset(&i->data.name, 0, sizeof(i->data.name));
+    memset(&i->data.addresses, 0, sizeof(i->data.addresses));
+    memset(&i->data.double_interaction_block_nb, 0, sizeof(i->data.double_interaction_block_nb));
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+
+    return EXIT_SUCCESS;
+}
+
 int set_init_file_inode_block(struct inode_block *i, uint32_t flags, const char *name) {
+    if (change_name_file(i, name) == EXIT_FAILURE) {
+        return EXIT_FAILURE;
+    }
     i->data.flags = flags;
 
     time_t t = time(NULL);
-    if (t == (time_t)-1) {
-        perror("Error when trying to set the creation date !\n");
-        return EXIT_FAILURE;
-    }
 
     i->data.creation_date = (uint32_t)t;
     i->data.last_access_date = (uint32_t)t;
     i->data.last_modification_date = (uint32_t)t;
-
-    if (change_name_file(i, name) == EXIT_FAILURE) {
-        return EXIT_FAILURE;
-    }
 
     memset(i->data.addresses, -1, sizeof(i->data.addresses));
     i->data.double_interaction_block_nb = -1;
@@ -42,7 +52,6 @@ uint32_t get_flags(bool right_read, bool right_write, bool lock_read, bool lock_
     int d = 0;
     int l = 0;
     int f = 0;
-    int nbbit_in_int = 32;
     if (right_read && right_write)
         d = 3;
     else if (right_write)
@@ -61,8 +70,7 @@ uint32_t get_flags(bool right_read, bool right_write, bool lock_read, bool lock_
         is_file = 1;
     }
 
-    uint32_t res =
-        (1 << (nbbit_in_int - 1)) | (d << (nbbit_in_int - 3)) | (l << (nbbit_in_int - 5)) | (f << (nbbit_in_int - 6));
+    uint32_t res = (1U << (CHAR_BIT - 1)) | (d << (CHAR_BIT - 3)) | (l << (CHAR_BIT - 5)) | (f << (CHAR_BIT - 6));
     return res;
 }
 
@@ -92,29 +100,24 @@ int set_last_modification_date_inode_block(struct inode_block *i) {
     return EXIT_SUCCESS;
 }
 
+bool is_system_name_file(const char *name) {
+    size_t name_length = strlen(name);
+    if (name_length <= 2 || name_length - 2 > INODE_NAME_LEN - 1) {
+        return false;
+    }
+    if (name[0] != '/' || name[1] != '/') {
+        return false;
+    }
+    return true;
+}
+
 int change_name_file(struct inode_block *inode, const char *name) {
-    int tmp = 0;
-    /* Suppression des '/' au début de la chaîne de charactère */
-    while ((*name == '/') && tmp < 3)
-        tmp++;
-
-    if (tmp != 2) {
-        perror("No conform name !\n");
+    if (!is_system_name_file(name)) {
+        fprintf(stderr, "Name of file given is not a system name file.\n");
         return EXIT_FAILURE;
     }
-
-    name += 2;
-
-    if (*name == '\0') {
-        perror("Empty file name !\n");
-        return EXIT_FAILURE;
-    }
-
+    name = name + 2;
     size_t size = strlen(name);
-    if (size > INODE_NAME_LEN - 1) {
-        fprintf(stderr, "Too long inode name!\n");
-        return EXIT_FAILURE;
-    }
 
     for (size_t i = 0; i < size; i++) {
         // verifier la presence des '/' selon si rep ou fichier ***
@@ -167,24 +170,49 @@ int destroy_write_semaphore(struct inode_block *i) {
 
 void wait_read(struct inode_block *i) {
     i->data.nb_readers++;
-    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
     if (i->data.nb_readers == 1) {
         sem_wait(&i->data.write_semaphore);
     }
+    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 5));
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void signal_read(struct inode_block *i) {
     i->data.nb_readers--;
-    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
     if (i->data.nb_readers == 0) {
         sem_post(&i->data.write_semaphore);
     }
+    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 5)));
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void wait_write(struct inode_block *i) {
     sem_wait(&i->data.write_semaphore);
+    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 4));
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void signal_write(struct inode_block *i) {
     sem_post(&i->data.write_semaphore);
+    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 4)));
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+}
+
+bool is_existing_file(struct inode_block *i) {
+    return (1U << (CHAR_BIT - 1) & (i->data.flags)) > 0;
+}
+
+bool is_same_name_file(struct inode_block *i, const char *name) {
+    unsigned tmp = 0;
+    for (unsigned i = 0; i < MIN(strlen(name), 2); i++) {
+        if (*name != '/') {
+            return false;
+        }
+        name++;
+        tmp++;
+    }
+    if (tmp != 2) {
+        return false;
+    }
+    return strcmp(name, i->data.name) == 0;
 }
