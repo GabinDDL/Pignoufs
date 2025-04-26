@@ -202,6 +202,14 @@ bool is_existing_file(struct inode_block *i) {
     return (1U << (CHAR_BIT - 1) & (i->data.flags)) > 0;
 }
 
+bool have_right_to_read(struct inode_block *i) {
+    return ((1U << (CHAR_BIT - 2)) & (i->data.flags)) > 0;
+}
+
+bool have_right_to_write(struct inode_block *i) {
+    return ((1U << (CHAR_BIT - 2)) & (i->data.flags)) > 0;
+}
+
 bool is_same_name_file(struct inode_block *i, const char *name) {
     unsigned tmp = 0;
     for (unsigned i = 0; i < MIN(strlen(name), 2); i++) {

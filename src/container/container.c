@@ -680,9 +680,22 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, size_
         }
         if (is_existing_file(inode)) {            // Si c'est un fichier existant
             if (is_same_name_file(inode, name)) { // Si le fichier a le même nom
+                if (to_read && !have_right_to_read(inode)) {
+                    fprintf(stderr, "There is not the right to read this file\n");
+                    cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
+                    cleanup_inode_block(fd, inode, i, nb_bitmaps);
+                    return NULL;
+                } else if (!to_read && !have_right_to_write(inode)) {
+                    fprintf(stderr, "There is not the right to write in this file\n");
+                    cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
+                    cleanup_inode_block(fd, inode, i, nb_bitmaps);
+                    return NULL;
+                }
                 struct inode_block_with_address *res = malloc(sizeof(struct inode_block_with_address));
                 if (res == NULL) {
                     fprintf(stderr, "Error when allocating inode block address\n");
+                    cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
+                    cleanup_inode_block(fd, inode, i, nb_bitmaps);
                     return NULL;
                 }
                 res->addr = addr;
