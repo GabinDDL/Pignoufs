@@ -2255,3 +2255,34 @@ cleanup:
     close(fd_fic);
     return EXIT_FAILURE;
 }
+
+struct super_block *get_super_block_to_read(int fd) {
+    pthread_t *threads = NULL;
+    size_t nb_threads = 1;
+    struct super_block *sp = load_super_block(fd, true, nb_threads, &threads);
+    cleanup_threads(threads, nb_threads);
+    return sp;
+}
+
+ssize_t get_nb_free_byte_of_container(int fd) {
+    struct super_block *sp = get_super_block_to_read(fd);
+
+    size_t nbf_to_check = sp->data.nb_f;
+    size_t nb_free_byte_of_inodes = 0;
+    size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
+    for (unsigned i = 0; i < sp->data.nb_i && nbf_to_check > 0; i++) {
+        pthread_t *threads = NULL;
+        size_t nb_threads_for_sha1 = 1;
+        struct inode_block *inode = load_inode_block(fd, i, true, nb_bitmaps, nb_threads_for_sha1, &threads);
+        if (inode == NULL) {
+            return -1;
+        }
+        if (is_existing_file(inode)) {
+            nbf_to_check--;
+            nb_free_byte_of_inodes += EFFECTIVE_BLOCK_SIZE - inode->data.size % EFFECTIVE_BLOCK_SIZE;
+        }
+        cleanup_threads(threads, nb_threads_for_sha1);
+        cleanup_inode_block(fd, inode, i, nb_bitmaps);
+    }
+    return nb_free_byte_of_inodes + EFFECTIVE_BLOCK_SIZE * sp->data.nb_l;
+}
