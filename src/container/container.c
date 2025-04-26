@@ -1805,7 +1805,7 @@ int prepare_inode_for_write(int fd, struct inode_block *inode, ssize_t file_size
     }
     *addresses = get_nb_last_data_blocks_addresses_of_file(
         fd, inode, blocks_needed); // On récupère les adresses de bloc de données
-    if (addresses == NULL) {
+    if (*addresses == NULL) {
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;
@@ -2125,4 +2125,122 @@ int print_inode_block(int fd, struct inode_block *inode) {
 
     free(addrs_read);
     return EXIT_SUCCESS;
+}
+/**
+ * Prepare l'inode a être écrite par ajout en changeant sa taille, en donnant les adresses des dernier blocs ajouté
+ */
+int prepare_inode_for_add(int fd, struct inode_block *inode, ssize_t file_size, int **addresses,
+                          size_t *nb_blocks_to_write) {
+    size_t nb_blocks = compute_nb_block_data_with_size(inode->data.size);
+    size_t blocks_needed =
+        compute_nb_block_data_with_size(inode->data.size + file_size); // On calcule le nombre de blocs nécessaire
+
+    size_t size_inode_before_add = inode->data.size;
+    if (set_new_size_for_file(fd, inode, blocks_needed) != EXIT_SUCCESS) { // On set la nouvelle taille de fichier
+        return EXIT_FAILURE;
+    }
+    *nb_blocks_to_write = blocks_needed - nb_blocks;         // Nombre de block à écrire
+    if (size_inode_before_add % EFFECTIVE_BLOCK_SIZE != 0) { // Rajoute un pour la fin du dernier bloc
+        *nb_blocks_to_write += 1;
+    }
+    *addresses = get_nb_last_data_blocks_addresses_of_file(
+        fd, inode, *nb_blocks_to_write); // On récupère les adresses de bloc de données
+    if (*addresses == NULL) {
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+}
+
+/**
+ * Ajoute les données du map du file dans les blocs de données aux adresses données
+ */
+int add_blocks_from_file_map(int fd, const char *map, ssize_t file_size, size_t inode_size, int *addresses,
+                             size_t blocks_to_write) {
+    size_t byte_to_write = file_size; // Nombre des octets à écrire
+
+    for (unsigned i = 0; i < blocks_to_write; i++) { // Pour tout les blocs à écrire
+        pthread_t *threads = NULL;
+        int nb_threads = 1;
+
+        struct data_block *data_block =
+            (struct data_block *)load_block(fd, addresses[i], false, nb_threads, &threads); // On load le bloc de donnée
+
+        if (data_block == NULL) {
+            return EXIT_FAILURE;
+        }
+
+        cleanup_threads(threads, nb_threads);
+
+        // On calcule le début de où on commence à écrire
+        size_t deb = i == 0 && inode_size % EFFECTIVE_BLOCK_SIZE != 0 ? ((inode_size % EFFECTIVE_BLOCK_SIZE)) : 0;
+
+        // On calcule la taille à écrire
+        size_t size_to_write =
+            (byte_to_write + deb > EFFECTIVE_BLOCK_SIZE) ? size_to_write = EFFECTIVE_BLOCK_SIZE - deb : byte_to_write;
+
+        add_data_into_data_block(data_block, map + (file_size - byte_to_write), deb,
+                                 size_to_write);                     // On ajoute les données dans le bloc
+        cleanup_block(fd, (struct block *)data_block, addresses[i]); // On cleanup le bloc
+
+        byte_to_write -= size_to_write; // On diminue le nombre restant d'octets à écrire
+    }
+
+    return EXIT_SUCCESS;
+}
+
+int add_data_file_into_inode(int fd, const char *fic, struct inode_block *inode) {
+    int fd_fic = open(fic, O_RDONLY); // On récupère le descripteur de fichier en lecture seule
+    if (fd_fic < 0) {
+        perror("Opening file");
+        return EXIT_FAILURE;
+    }
+
+    if (lock_whole_file(fd, F_RDLCK) < 0) { // On lock le fichier en entier
+        perror("Lock whole file");
+        close(fd_fic);
+        return EXIT_FAILURE;
+    }
+
+    ssize_t file_size = get_file_size(fd_fic); // On récupère la taille du fichier
+    if (file_size == -1) {
+        goto cleanup;
+    }
+
+    int *addresses = NULL;
+    size_t nb_blocks_to_write;
+    size_t size_inode_before_add = inode->data.size;
+    if (prepare_inode_for_add(fd, inode, file_size, &addresses, &nb_blocks_to_write) !=
+        EXIT_SUCCESS) { // On prépare l'inode à l'écriture du fichier
+        goto cleanup;
+    }
+
+    char *map = mmap(NULL, file_size, PROT_READ, MAP_PRIVATE, fd_fic, 0); // On map le fichier en entier
+    if (map == MAP_FAILED) {
+        perror("Error when mapping the file");
+        free(addresses);
+        goto cleanup;
+    }
+
+    if (add_blocks_from_file_map(fd, map, file_size, size_inode_before_add, addresses, nb_blocks_to_write) !=
+        EXIT_SUCCESS) { // On ajoute ces blocs dans les blocs de données à partir de la projection du fichier
+        munmap(map, file_size);
+        free(addresses);
+        goto cleanup;
+    }
+
+    // Clean up
+    munmap(map, file_size);
+    free(addresses);
+    unlock_whole_file(fd);
+    close(fd_fic);
+
+    inode->data.size = size_inode_before_add + file_size;
+    get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
+
+    return EXIT_SUCCESS;
+
+cleanup:
+    unlock_whole_file(fd);
+    close(fd_fic);
+    return EXIT_FAILURE;
 }

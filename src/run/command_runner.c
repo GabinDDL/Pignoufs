@@ -33,8 +33,7 @@ int run_command(struct command *command) {
             perror("TODO input command");
             return EXIT_FAILURE;
         case Add:
-            perror("TODO add command");
-            return EXIT_FAILURE;
+            return add_cmd(command);
         case AddInput:
             perror("TODO addinput command");
             return EXIT_FAILURE;
