@@ -1,26 +1,20 @@
 #include "cat.h"
 
-int cat(struct command *c) {
+int cat_cmd(struct command *c) {
     /* On vérifie la nature de la commande */
     if (c->command_type != Cat) {
-        perror("Mauvaise commande !\n");
+        perror("Cp run the wrong command");
         return EXIT_FAILURE;
     }
 
     /* On vérifie le nombre d'arguments donnés */
-    if (c->nb_args != 2) {
-        perror("Nombres d'argument incorrects pour la commande cat !\n");
-        return EXIT_FAILURE;
-    }
-
-    /* On cherche si le fichier existe bien dans le container */
-    if (is_system_name_file(c->args[0])) {
-        perror("Fichier inexistant dans le container !\n");
+    if (c->nb_args != 1) {
+        fprintf(stderr, "Wrong number of argument for cat : %ld should be 1.\n", c->nb_args);
         return EXIT_FAILURE;
     }
 
     /* Ouverture du container */
-    int fd = open_container_to_read(c->container_path);
+    int fd = open_container_to_read_write(c->container_path);
     if (fd < 0) {
         close(fd);
         perror("Erreur lors de l'ouverture du container !\n");

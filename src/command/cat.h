@@ -6,6 +6,6 @@
 #include "../structures/inode_block.h"
 #include "command.h"
 
-int cat(struct command *c);
+int cat_cmd(struct command *c);
 
 #endif

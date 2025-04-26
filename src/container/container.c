@@ -2108,7 +2108,7 @@ int print_inode_block(int fd, struct inode_block *inode) {
 
         if (data_block == NULL) {
             perror("Impossible de charger le bloc ! \n");
-            break;
+            return EXIT_FAILURE;
         }
 
         size_t size_to_read = (bytes_to_read > EFFECTIVE_BLOCK_SIZE) ? EFFECTIVE_BLOCK_SIZE : bytes_to_read;
