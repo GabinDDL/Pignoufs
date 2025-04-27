@@ -13,6 +13,11 @@ int cat_cmd(struct command *c) {
         return EXIT_FAILURE;
     }
 
+    if (!is_system_name_file(c->args[0])) { // Si le fichier n'est pas du système
+        fprintf(stderr, "We can only write data of input into a system file.\n");
+        return EXIT_FAILURE;
+    }
+
     /* Ouverture du container */
     int fd = open_container_to_read_write(c->container_path);
     if (fd < 0) {

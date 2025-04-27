@@ -1573,7 +1573,7 @@ int remove_nb_block_data_of_file(int fd, struct inode_block *inode, size_t nb_to
     }
     size_t nb_block_data =
         compute_nb_block_data_with_size(inode->data.size); // Calcule du nombre de bloc de données courant
-    if (nb_block_data < nb_to_remove) {                    // Si il y a plus de blocs à enlever que de blocs de données
+    if (nb_block_data < nb_to_remove) { // Si il y a plus de blocs à enlever que de blocs de données
         fprintf(stderr, "Cannot remove more data blocks than the file have.\n");
         return EXIT_FAILURE;
     }
