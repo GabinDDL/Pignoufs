@@ -2113,7 +2113,7 @@ int print_inode_block(int fd, struct inode_block *inode) {
 
         size_t size_to_read = (bytes_to_read > EFFECTIVE_BLOCK_SIZE) ? EFFECTIVE_BLOCK_SIZE : bytes_to_read;
 
-        /* Boucle d'affichage des charactères afin d'éviter toutes anomalies */
+        /* Boucle d'affichage des charactères */
         for (size_t j = 0; j < size_to_read; j++)
             printf("%c", data_block->data[j]);
 
