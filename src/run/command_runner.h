@@ -2,6 +2,7 @@
 #define COMMAND_RUNNER_H
 
 #include "../command/add.h"
+#include "../command/cat.h"
 #include "../command/command.h"
 #include "../command/cp.h"
 #include "../command/help.h"

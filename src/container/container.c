@@ -2087,6 +2087,45 @@ int write_data_inode_into_inode(int fd, struct inode_block *to_read, struct inod
     return EXIT_SUCCESS;
 }
 
+int print_inode_block(int fd, struct inode_block *inode) {
+    /* Récupération de toutes les adresses de données */
+    size_t nb_blocks = compute_nb_block_data_with_size(inode->data.size);
+    int *addrs_read = get_nb_last_data_blocks_addresses_of_file(fd, inode, nb_blocks);
+
+    if (addrs_read == NULL) {
+        perror("Error while retrieving addresses of data block !");
+        return EXIT_FAILURE;
+    }
+
+    /* Boucle de chargement des blocs */
+    size_t bytes_to_read = inode->data.size;
+    for (size_t i = 0; i < nb_blocks; i++) {
+        pthread_t *threads_read = NULL;
+        int nb_threads = 1;
+
+        struct data_block *data_block =
+            (struct data_block *)load_block(fd, addrs_read[i], false, nb_threads, &threads_read);
+
+        if (data_block == NULL) {
+            perror("Error : load block !");
+            return EXIT_FAILURE;
+        }
+
+        size_t size_to_read = (bytes_to_read > EFFECTIVE_BLOCK_SIZE) ? EFFECTIVE_BLOCK_SIZE : bytes_to_read;
+
+        /* Boucle d'affichage des charactères */
+        for (size_t j = 0; j < size_to_read; j++)
+            printf("%c", data_block->data[j]);
+
+        cleanup_threads(threads_read, nb_threads);
+        cleanup_block(fd, (struct block *)data_block, addrs_read[i]);
+
+        bytes_to_read -= size_to_read;
+    }
+
+    free(addrs_read);
+    return EXIT_SUCCESS;
+}
 /**
  * Prepare l'inode a être écrite par ajout en changeant sa taille, en donnant les adresses des dernier blocs ajouté
  */

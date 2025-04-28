@@ -28,8 +28,7 @@ int run_command(struct command *command) {
             perror("TODO chmod command");
             return EXIT_FAILURE;
         case Cat:
-            perror("TODO cat command");
-            return EXIT_FAILURE;
+            return cat_cmd(command);
         case Input:
             perror("TODO input command");
             return EXIT_FAILURE;
