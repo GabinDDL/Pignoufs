@@ -14,7 +14,7 @@ int cat_cmd(struct command *c) {
     }
 
     if (!is_system_name_file(c->args[0])) { // Si le fichier n'est pas du système
-        fprintf(stderr, "We can only write data of input into a system file.\n");
+        fprintf(stderr, "We can only read data of a system file.\n");
         return EXIT_FAILURE;
     }
 
