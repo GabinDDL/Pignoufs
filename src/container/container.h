@@ -104,4 +104,21 @@ int add_data_file_into_inode(int fd, const char *fic, struct inode_block *inode)
  */
 int print_inode_block(int fd, struct inode_block *inode);
 
+/**
+ * Retourne le superblock du conteneur
+ */
+struct super_block *get_super_block_to_read(int fd);
+
+/**
+ * Cleanup le superblock donné en argument en l'unlockant en même temps
+ */
+void cleanup_super_block(int fd, struct super_block *sp);
+
+/**
+ * Donne le nombre d'octets de données libres :
+ * - Le nombre d'octets des blocs de données libres
+ * - Le nombre d'octets non utilisés des blocs de données d'inodes
+ */
+ssize_t get_nb_free_byte_of_container(int fd);
+
 #endif // CONTAINER_H

@@ -11,7 +11,11 @@ void print_help() {
     printf("- \033[1mTODO ls fsname\033[0m : displays the name of all files stored in the filesystem "
            "\033[1mfsname\033[0m displays more details with \033[1m-l\033[0m as arguments, and sorts with "
            "\033[1m-t\033[0m.\n\n");
-    printf("- \033[1mTODO df fsname\033[0m : displays the number of free 4kio blocks.\n\n");
+    printf(
+        "- \033[1mdf fsname\033[0m : displays the number of free 4kio blocks if no argument given, container size if "
+        "\033[1m-s\033[0m given, number of blocks if \033[1m-nbb\033[0m given, number of inodes if \033[1m-nbi\033[0m "
+        "given, number of allocatable blocks \033[1m-nba\033[0m given, number of files if \033[1m-nbf\033[0m given, or "
+        "number of free bytes (data blocks + unused file data) if \033[1m-nbd\033[0m given.\n\n");
     printf(
         "- \033[1mTODO cp fsname file1 file2\033[0m : makes internal copies, or between the machine's file system "
         "and pignoufs. A pignoufs name will always be preceded by a double slash (/). If no named file exists for the "

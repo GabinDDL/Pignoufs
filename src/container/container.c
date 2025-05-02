@@ -500,10 +500,20 @@ int manage_container_mount(char *path, bool mount) {
  * Cleanup les threads de vérification en attendant leur terminaison avant
  */
 void cleanup_threads(pthread_t *threads, unsigned nb) {
-    for (unsigned i = 0; i < nb; i++) {
-        pthread_join(threads[i], NULL);
+    if (threads != NULL) {
+        for (unsigned i = 0; i < nb; i++) {
+            pthread_join(threads[i], NULL);
+        }
+        free(threads);
     }
-    free(threads);
+}
+
+int get_prot_for_read_write(bool to_read) {
+    if (to_read) {
+        return PROT_READ;
+    } else {
+        return PROT_READ | PROT_WRITE;
+    }
 }
 
 /**
@@ -520,7 +530,7 @@ void cleanup_bitmap_block(int fd, struct bitmap_block *bitmap, size_t block_inde
 struct bitmap_block *load_bitmap_block(int fd, size_t index, bool to_read, unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
     struct bitmap_block *bitmap =
-        mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (1 + index) * block_size);
+        mmap(NULL, block_size, get_prot_for_read_write(to_read), MAP_SHARED, fd, (1 + index) * block_size);
     if (bitmap == MAP_FAILED) {
         fprintf(stderr, "Error while projecting bitmap block.\n");
         return NULL;
@@ -545,7 +555,7 @@ struct inode_block *load_inode_block(int fd, size_t index, bool to_read, size_t 
                                      pthread_t **threads) {
     size_t block_size = get_block_size();
     struct inode_block *inode =
-        mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (1 + nb_bitmaps + index) * block_size);
+        mmap(NULL, block_size, get_prot_for_read_write(to_read), MAP_SHARED, fd, (1 + nb_bitmaps + index) * block_size);
     if (inode == MAP_FAILED) {
         fprintf(stderr, "Error while projecting inode block.\n");
         return NULL;
@@ -568,7 +578,7 @@ void cleanup_super_block(int fd, struct super_block *sp) {
  */
 struct super_block *load_super_block(int fd, bool to_read, unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
-    struct super_block *sp = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    struct super_block *sp = mmap(NULL, block_size, get_prot_for_read_write(to_read), MAP_SHARED, fd, 0);
     if (sp == MAP_FAILED) {
         fprintf(stderr, "Error while projecting super block.\n");
         return NULL;
@@ -594,7 +604,8 @@ struct allocatable_block *load_allocatable_block(int fd, size_t idx, bool to_rea
                                                  unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
     size_t addr = 1 + nb_bitmaps + nb_inodes + idx;
-    struct allocatable_block *b = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, addr * block_size);
+    struct allocatable_block *b =
+        mmap(NULL, block_size, get_prot_for_read_write(to_read), MAP_SHARED, fd, addr * block_size);
     if (b == MAP_FAILED) {
         fprintf(stderr, "Error while projecting block.\n");
         return NULL;
@@ -617,7 +628,7 @@ void cleanup_block(int fd, struct block *b, size_t addr) {
  */
 struct block *load_block(int fd, size_t addr, bool to_read, unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
-    struct block *b = mmap(NULL, block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, addr * block_size);
+    struct block *b = mmap(NULL, block_size, get_prot_for_read_write(to_read), MAP_SHARED, fd, addr * block_size);
     if (b == MAP_FAILED) {
         fprintf(stderr, "Error while projecting block.\n");
         return NULL;
@@ -2243,4 +2254,35 @@ cleanup:
     unlock_whole_file(fd);
     close(fd_fic);
     return EXIT_FAILURE;
+}
+
+struct super_block *get_super_block_to_read(int fd) {
+    pthread_t *threads = NULL;
+    size_t nb_threads = 1;
+    struct super_block *sp = load_super_block(fd, true, nb_threads, &threads);
+    cleanup_threads(threads, nb_threads);
+    return sp;
+}
+
+ssize_t get_nb_free_byte_of_container(int fd) {
+    struct super_block *sp = get_super_block_to_read(fd);
+
+    size_t nbf_to_check = sp->data.nb_f;
+    size_t nb_free_byte_of_inodes = 0;
+    size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
+    for (unsigned i = 0; i < sp->data.nb_i && nbf_to_check > 0; i++) {
+        pthread_t *threads = NULL;
+        size_t nb_threads_for_sha1 = 1;
+        struct inode_block *inode = load_inode_block(fd, i, true, nb_bitmaps, nb_threads_for_sha1, &threads);
+        if (inode == NULL) {
+            return -1;
+        }
+        if (is_existing_file(inode)) {
+            nbf_to_check--;
+            nb_free_byte_of_inodes += EFFECTIVE_BLOCK_SIZE - inode->data.size % EFFECTIVE_BLOCK_SIZE;
+        }
+        cleanup_threads(threads, nb_threads_for_sha1);
+        cleanup_inode_block(fd, inode, i, nb_bitmaps);
+    }
+    return nb_free_byte_of_inodes + EFFECTIVE_BLOCK_SIZE * sp->data.nb_l;
 }
