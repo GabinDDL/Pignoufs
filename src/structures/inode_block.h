@@ -117,6 +117,16 @@ void signal_write(struct inode_block *i);
 bool is_existing_file(struct inode_block *i);
 
 /**
+ * Retourne true si le fichier possède des droits de lecture
+ */
+bool have_right_to_read(struct inode_block *i);
+
+/**
+ * Retourne true si le fichier possède des droits d'écriture
+ */
+bool have_right_to_write(struct inode_block *i);
+
+/**
  * Retourne true si le fichier correspond au nom donné
  */
 bool is_same_name_file(struct inode_block *i, const char *name);

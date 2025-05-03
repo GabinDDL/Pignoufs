@@ -1,4 +1,5 @@
 #include "container.h"
+#include <stdio.h>
 
 /**
  * Arguments de threads qui représente une rangée de blocs
@@ -679,9 +680,22 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, size_
         }
         if (is_existing_file(inode)) {            // Si c'est un fichier existant
             if (is_same_name_file(inode, name)) { // Si le fichier a le même nom
+                if (to_read && !have_right_to_read(inode)) {
+                    fprintf(stderr, "There is not the right to read this file\n");
+                    cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
+                    cleanup_inode_block(fd, inode, i, nb_bitmaps);
+                    return NULL;
+                } else if (!to_read && !have_right_to_write(inode)) {
+                    fprintf(stderr, "There is not the right to write in this file\n");
+                    cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
+                    cleanup_inode_block(fd, inode, i, nb_bitmaps);
+                    return NULL;
+                }
                 struct inode_block_with_address *res = malloc(sizeof(struct inode_block_with_address));
                 if (res == NULL) {
                     fprintf(stderr, "Error when allocating inode block address\n");
+                    cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
+                    cleanup_inode_block(fd, inode, i, nb_bitmaps);
                     return NULL;
                 }
                 res->addr = addr;
@@ -2137,6 +2151,109 @@ int print_inode_block(int fd, struct inode_block *inode) {
     free(addrs_read);
     return EXIT_SUCCESS;
 }
+/**
+ * Prepare le dernier bloc de donnée du fichier en l'ajoutant dans l'adresse donnée
+ */
+int prepare_last_block_for_add(int fd, struct inode_block *inode, struct data_block **data_block, int *addr,
+                               size_t nb_threads_for_sha1, pthread_t **threads) {
+    int *last_addr = get_nb_last_data_blocks_addresses_of_file(fd, inode, 1);
+    if (last_addr == NULL) {
+        return EXIT_FAILURE;
+    }
+    *addr = last_addr[0];
+    free(last_addr);
+
+    *data_block = (struct data_block *)load_block(fd, *addr, false, nb_threads_for_sha1, threads);
+    if (*data_block == NULL) {
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+}
+
+/**
+ * Reload le datablock avec la nouvelle taille donnée et en donnant la dernière adresse du bloc
+ */
+int reload_data_block_for_add(int fd, struct inode_block *inode, struct data_block **data_block, int *addr,
+                              size_t written_size, size_t nb_threads_for_sha1, pthread_t **threads) {
+    if (*data_block != NULL) {                                   // Si existait
+        cleanup_block(fd, (struct block *)(*data_block), *addr); // On cleanup le bloc
+    }
+    if (set_new_size_for_file(fd, inode, compute_nb_block_data_with_size(written_size)) !=
+        EXIT_SUCCESS) { // On set sa nouvelle taille
+        return EXIT_FAILURE;
+    }
+    return prepare_last_block_for_add(fd, inode, data_block, addr, nb_threads_for_sha1, threads);
+}
+
+int write_input_into_inode(int fd, struct inode_block *inode, bool overwrite) {
+    if (overwrite && set_new_size_for_file(fd, inode, 0) != EXIT_SUCCESS) {
+        return EXIT_FAILURE;
+    }
+
+    char buffer[EFFECTIVE_BLOCK_SIZE];      // Buffer pour récupérer l'input
+    size_t written_size = inode->data.size; // La taille déjà écrite
+
+    struct data_block *data_block = NULL; // Le bloc de donnée courant
+    int addr = -1;                        // L'adresse du bloc de donnée courant
+    pthread_t *threads = NULL;
+    size_t nb_threads_for_sha1 = 1;
+
+    if (written_size % EFFECTIVE_BLOCK_SIZE !=
+        0) { // Si on est pas en overwrite et que le dernier bloc n'est pas complet
+        if (prepare_last_block_for_add(fd, inode, &data_block, &addr, nb_threads_for_sha1, &threads) != EXIT_SUCCESS) {
+            return EXIT_FAILURE;
+        }
+    }
+
+    while (1) { // On boucle tant que l'utilisateur ne veut pas arrêter
+        size_t n = read(STDIN_FILENO, buffer, EFFECTIVE_BLOCK_SIZE); // On lis l'entrée standard
+        if (n == 0) {                                                // Si il n'y a plus y a rien à lire : EOF
+            break;
+        }
+
+        if (written_size % EFFECTIVE_BLOCK_SIZE == 0) { // Si on doit passer à un nouveau bloc
+            if (reload_data_block_for_add(fd, inode, &data_block, &addr, written_size + n, nb_threads_for_sha1,
+                                          &threads) != EXIT_SUCCESS) { // On le reload avec la nouvelle taille
+                return EXIT_FAILURE;
+            }
+        }
+        if (threads != NULL) {
+            cleanup_threads(threads, nb_threads_for_sha1);
+            threads = NULL;
+        }
+        size_t offset_in_block = written_size % EFFECTIVE_BLOCK_SIZE;     // Offset du bloc à écrire
+        size_t to_write = MIN(n, EFFECTIVE_BLOCK_SIZE - offset_in_block); // Nombre donnée à écrire dans le premier bloc
+        add_data_into_data_block(data_block, buffer, offset_in_block, to_write); // On ajoute les données dans le bloc
+
+        // On update la nouvelle taille
+        written_size += to_write;
+        inode->data.size = written_size;
+        get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
+
+        if (to_write < n) { // Si il reste des données à écrire
+            if (reload_data_block_for_add(fd, inode, &data_block, &addr, written_size + n, nb_threads_for_sha1,
+                                          &threads) != EXIT_SUCCESS) { // On load un nouveau bloc
+                return EXIT_FAILURE;
+            }
+            if (threads != NULL) {
+                cleanup_threads(threads, nb_threads_for_sha1);
+                threads = NULL;
+            }
+            write_data_into_data_block(data_block, buffer + to_write, n - to_write); // On écrit les données
+
+            // On update une nouvelle fois la taille
+            written_size += n - to_write;
+            inode->data.size = written_size;
+            get_hash_of(&inode->data, EFFECTIVE_BLOCK_SIZE, inode->info.hash);
+        }
+    }
+
+    if (data_block != NULL) { // On cleanup à la fin
+        cleanup_block(fd, (struct block *)data_block, addr);
+    }
+    return EXIT_SUCCESS;
+}
+
 /**
  * Prepare l'inode a être écrite par ajout en changeant sa taille, en donnant les adresses des dernier blocs ajouté
  */

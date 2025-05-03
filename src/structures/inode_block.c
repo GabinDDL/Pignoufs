@@ -173,7 +173,7 @@ void wait_read(struct inode_block *i) {
     if (i->data.nb_readers == 1) {
         sem_wait(&i->data.write_semaphore);
     }
-    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 5));
+    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 4));
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
@@ -182,24 +182,32 @@ void signal_read(struct inode_block *i) {
     if (i->data.nb_readers == 0) {
         sem_post(&i->data.write_semaphore);
     }
-    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 5)));
+    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 4)));
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void wait_write(struct inode_block *i) {
     sem_wait(&i->data.write_semaphore);
-    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 4));
+    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 5));
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void signal_write(struct inode_block *i) {
     sem_post(&i->data.write_semaphore);
-    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 4)));
+    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 5)));
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 bool is_existing_file(struct inode_block *i) {
     return (1U << (CHAR_BIT - 1) & (i->data.flags)) > 0;
+}
+
+bool have_right_to_read(struct inode_block *i) {
+    return ((1U << (CHAR_BIT - 2)) & (i->data.flags)) > 0;
+}
+
+bool have_right_to_write(struct inode_block *i) {
+    return ((1U << (CHAR_BIT - 2)) & (i->data.flags)) > 0;
 }
 
 bool is_same_name_file(struct inode_block *i, const char *name) {

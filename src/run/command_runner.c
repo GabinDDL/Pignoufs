@@ -29,13 +29,11 @@ int run_command(struct command *command) {
         case Cat:
             return cat_cmd(command);
         case Input:
-            perror("TODO input command");
-            return EXIT_FAILURE;
+            return input_cmd(command);
         case Add:
             return add_cmd(command);
         case AddInput:
-            perror("TODO addinput command");
-            return EXIT_FAILURE;
+            return addinput_cmd(command);
         case Fsck:
             perror("TODO fsck command");
             return EXIT_FAILURE;

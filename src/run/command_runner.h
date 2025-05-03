@@ -2,11 +2,13 @@
 #define COMMAND_RUNNER_H
 
 #include "../command/add.h"
+#include "../command/addinput.h"
 #include "../command/cat.h"
 #include "../command/command.h"
 #include "../command/cp.h"
 #include "../command/df.h"
 #include "../command/help.h"
+#include "../command/input.h"
 #include "../command/mkfs.h"
 #include "../command/mount.h"
 #include "../command/unmount.h"

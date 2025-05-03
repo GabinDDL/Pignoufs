@@ -1,0 +1,33 @@
+#include "input.h"
+
+int input_cmd(struct command *command) {
+    if (command->command_type != Input) {
+        perror("Input run the wrong command");
+        return EXIT_FAILURE;
+    }
+    if (command->nb_args != 1) {
+        fprintf(stderr, "Wrong number of argument for input : %ld should be 1.\n", command->nb_args);
+        return EXIT_FAILURE;
+    }
+    if (!is_system_name_file(command->args[0])) { // Si le fichier n'est pas du système
+        fprintf(stderr, "We can only write data of input into a system file.\n");
+        return EXIT_FAILURE;
+    }
+    int fd = open_container_to_read_write(command->container_path); // On ouvre le conteneur
+    if (fd < 0) {
+        return EXIT_FAILURE;
+    }
+    int res = EXIT_FAILURE;
+    // On prend l'inode qui peut être créée, en écriture
+    struct inode_block_with_address *inodewa = get_inode_of_container(fd, command->args[0], true, false);
+    if (inodewa == NULL) {
+        goto cleanup;
+    }
+    // On écrit les données de l'input dans le fichier
+    res = write_input_into_inode(fd, inodewa->inode, true);
+    cleanup_inode_block_with_address(fd, inodewa);
+
+cleanup:
+    close(fd);
+    return res;
+}
