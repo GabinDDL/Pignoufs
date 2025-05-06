@@ -2428,3 +2428,11 @@ ssize_t get_nb_free_byte_of_container(int fd) {
     }
     return nb_free_byte_of_inodes + EFFECTIVE_BLOCK_SIZE * sp->data.nb_l;
 }
+
+void remove_inodes(int fd, struct super_block *sp, char **files, int size) {
+    for (int i = 0; i < size; i++) {
+        if (deallocate_inode_block(fd, files[i], sp) == EXIT_FAILURE) {
+            printf("Failure when removing %s !\n", files[i]);
+        }
+    }
+}

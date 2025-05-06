@@ -129,4 +129,9 @@ void cleanup_super_block(int fd, struct super_block *sp);
  */
 ssize_t get_nb_free_byte_of_container(int fd);
 
+/**
+ * Supression des inodes donnés en argument
+ */
+void remove_inodes(int fd, struct super_block *sp, char **files, int size);
+
 #endif // CONTAINER_H

@@ -18,8 +18,7 @@ int run_command(struct command *command) {
         case Cp:
             return cp_cmd(command);
         case Rm:
-            perror("TODO rm command");
-            return EXIT_FAILURE;
+            return rm_cmd(command);
         case Lock:
             return lock_cmd(command);
         case Chmod:
