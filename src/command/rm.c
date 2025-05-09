@@ -6,8 +6,8 @@ int rm_cmd(struct command *c) {
         return EXIT_FAILURE;
     }
 
-    if (c->nb_args != 1) {
-        fprintf(stderr, "Wrong number of argument for rm : %ld should be 1.\n", c->nb_args);
+    if (c->nb_args < 1) {
+        fprintf(stderr, "Wrong number of argument for rm : %ld should be at least 1.\n", c->nb_args);
         return EXIT_FAILURE;
     }
 
