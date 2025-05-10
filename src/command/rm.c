@@ -11,11 +11,11 @@ int rm_cmd(struct command *c) {
         return EXIT_FAILURE;
     }
 
-    char **files = malloc(c->nb_args * sizeof(char));
+    char **files = malloc(c->nb_args * sizeof(char *));
     int size = 0;
     for (int i = 0; i < c->nb_args; i++) {
         if (!is_system_name_file(c->args[i])) {
-            fprintf(stderr, "%s doesn't exist !\n", c->args[0]);
+            fprintf(stderr, "%s doesn't exist !\n", c->args[i]);
             continue;
 
         } else {
@@ -29,13 +29,8 @@ int rm_cmd(struct command *c) {
         return EXIT_FAILURE;
     }
 
-    int fd = open_container_to_read_write(c->container_path);
-    struct super_block *sp = get_super_block_to_read(fd);
-
-    remove_inodes(fd, sp, files, size);
-    cleanup_super_block(fd, sp);
+    remove_inodes(c->container_path, files, size);
 
     free(files);
-    close(fd);
     return EXIT_SUCCESS;
 }

@@ -2429,10 +2429,105 @@ ssize_t get_nb_free_byte_of_container(int fd) {
     return nb_free_byte_of_inodes + EFFECTIVE_BLOCK_SIZE * sp->data.nb_l;
 }
 
-void remove_inodes(int fd, struct super_block *sp, char **files, int size) {
+int free_data_block(int fd, int block_addr, size_t nb_bitmaps) {
+    size_t nb_blocks_per_bitmap = get_nb_blocks_per_bitmap();
+    size_t idx_bitmap = block_addr / nb_blocks_per_bitmap;
+    size_t byte_num   = (block_addr % nb_blocks_per_bitmap) / CHAR_BIT;
+    size_t bit_num    = (block_addr % nb_blocks_per_bitmap) % CHAR_BIT;
+
+    pthread_t *threads = NULL;
+    struct data_block *db = (struct data_block *) load_block(fd, block_addr, false, /*nb_threads=*/1, &threads);
+    if (db == NULL) {
+        cleanup_threads(threads, 1);
+        return EXIT_FAILURE;
+    }
+
+    set_dealloc_allocatable_block((struct allocatable_block *) db);
+    cleanup_block(fd, (struct block *) db, block_addr);
+    cleanup_threads(threads, 1);
+
+    struct bitmap_block *bitmap =
+        load_bitmap_block(fd, idx_bitmap, false, 1, &threads);
+    if (bitmap == NULL) {
+        cleanup_threads(threads, 1);
+        return EXIT_FAILURE;
+    }
+
+    bitmap->data.blocks[byte_num] |= (1 << (7 - bit_num));
+    get_hash_of(&bitmap->data, EFFECTIVE_BLOCK_SIZE, bitmap->info.hash);
+    cleanup_bitmap_block(fd, bitmap, idx_bitmap);
+    cleanup_threads(threads, 1);
+
+    return EXIT_SUCCESS;
+}
+
+int free_indirect_blocks(int fd, int indir_addr, size_t nb_bitmaps) {
+    struct address_block *ab =
+        (struct address_block *) load_block(fd, indir_addr, false, 0, NULL);
+    if (!ab) return EXIT_FAILURE;
+
+    for (int i = 0; i < ADDRESS_BLOCK_LEN; i++) {
+        if (ab->address[i] != -1)
+            free_data_block(fd, ab->address[i], nb_bitmaps);
+    }
+    cleanup_block(fd, (struct block*)ab, indir_addr);
+    return free_data_block(fd, indir_addr, nb_bitmaps);
+}
+
+int free_double_indirect_blocks(int fd, uint32_t dbl_addr, size_t nb_bitmaps) {
+    struct address_block *dab =
+        (struct address_block *) load_block(fd, dbl_addr, false, 0, NULL);
+    if (!dab) return EXIT_FAILURE;
+
+    for (int i = 0; i < ADDRESS_BLOCK_LEN; i++) {
+        if (dab->address[i] != -1)
+            free_indirect_blocks(fd, dab->address[i], nb_bitmaps);
+    }
+    cleanup_block(fd, (struct block*)dab, dbl_addr);
+    return free_data_block(fd, dbl_addr, nb_bitmaps);
+}
+
+void free_inode_data_blocks(int fd, struct inode_block *inode, size_t nb_bitmaps){
+    for (int j = 0; j < INODE_NB_ADDRESS - 1; j++) {
+        int addr = inode->data.addresses[j];
+        if (addr != -1) {
+            free_data_block(fd, addr, nb_bitmaps);
+        }
+    }
+    int indir = inode->data.addresses[INODE_NB_ADDRESS - 1];
+    if (indir != -1) {
+        free_indirect_blocks(fd, indir, nb_bitmaps);
+    }
+    uint32_t dbl = inode->data.double_interaction_block_nb;
+    if ((int) dbl != -1 && dbl != 0) {
+        free_double_indirect_blocks(fd, dbl, nb_bitmaps);
+    }
+}
+
+void remove_inodes(const char *container_path, char **files, int size) {
+    int fd = open_container_to_read_write((char*) container_path);
+    struct super_block *sp = get_super_block_to_read(fd);
+
+    size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
+
     for (int i = 0; i < size; i++) {
+        struct inode_block_with_address *inodewa = get_inode_block(fd, files[i], nb_bitmaps, sp->data.nb_i, sp->data.nb_f, false);
+        
+        if (inodewa == NULL || !is_existing_file(inodewa->inode) || strcmp(inodewa->inode->data.name, files[i]) != 0) {
+            printf("File %s does not exist !\n", files[i]);
+            if (inodewa) cleanup_inode_block_with_address(fd, inodewa);
+            continue;
+        }
+
+        free_inode_data_blocks(fd, inodewa->inode, nb_bitmaps);
+
         if (deallocate_inode_block(fd, files[i], sp) == EXIT_FAILURE) {
             printf("Failure when removing %s !\n", files[i]);
         }
+
+        cleanup_inode_block_with_address(fd, inodewa);
     }
+
+    cleanup_super_block(fd, sp);
+    close(fd);
 }
