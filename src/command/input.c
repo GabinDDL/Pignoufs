@@ -18,8 +18,8 @@ int input_cmd(struct command *command) {
         return EXIT_FAILURE;
     }
     int res = EXIT_FAILURE;
-    // On prend l'inode qui peut être créée, en écriture
-    struct inode_block_with_address *inodewa = get_inode_of_container(fd, command->args[0], true, false);
+    // On prend l'inode qui peut être créée, en écriture et avec les blocs verrouillés
+    struct inode_block_with_address *inodewa = get_inode_of_container(fd, command->args[0], true, false, true);
     if (inodewa == NULL) {
         goto cleanup;
     }

@@ -110,6 +110,16 @@ void wait_write(struct inode_block *i);
 void signal_write(struct inode_block *i);
 
 /**
+ * Change le flag du lock pour read en fonction de to_lock
+ */
+void change_lock_to_read(struct inode_block *i, bool to_lock);
+
+/**
+ * Change le flag du lock pour write en fonction de to_lock
+ */
+void change_lock_to_write(struct inode_block *i, bool to_lock);
+
+/**
  * Retourne true si le fichier est un fichier existant
  */
 bool is_existing_file(struct inode_block *i);

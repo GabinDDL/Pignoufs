@@ -186,9 +186,7 @@ void wait_read(struct inode_block *i) {
     if (i->info.file_nb_readers == 1) {
         sem_wait(&i->info.file_write_semaphore);
     }
-    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 4));
     sem_post(&i->info.file_nb_readers_semaphore);
-    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void signal_read(struct inode_block *i) {
@@ -197,20 +195,32 @@ void signal_read(struct inode_block *i) {
     if (i->info.file_nb_readers == 0) {
         sem_post(&i->info.file_write_semaphore);
     }
-    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 4)));
     sem_post(&i->info.file_nb_readers_semaphore);
-    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void wait_write(struct inode_block *i) {
     sem_wait(&i->info.file_write_semaphore);
-    i->data.flags = i->data.flags | (1U << (CHAR_BIT - 5));
-    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
 void signal_write(struct inode_block *i) {
     sem_post(&i->info.file_write_semaphore);
-    i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 5)));
+}
+
+void change_lock_to_read(struct inode_block *i, bool to_lock) {
+    if (to_lock) {
+        i->data.flags = i->data.flags | (1U << (CHAR_BIT - 4));
+    } else {
+        i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 4)));
+    }
+    get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
+}
+
+void change_lock_to_write(struct inode_block *i, bool to_lock) {
+    if (to_lock) {
+        i->data.flags = i->data.flags | (1U << (CHAR_BIT - 5));
+    } else {
+        i->data.flags = i->data.flags & (~(1U << (CHAR_BIT - 5)));
+    }
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
