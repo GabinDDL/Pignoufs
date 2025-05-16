@@ -641,13 +641,15 @@ struct block *load_block(int fd, size_t addr, bool to_read, unsigned nb_threads,
 
 void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *inodewa) {
     if (inodewa->is_read) {
-        unlock_block_range(fd, inodewa->addr, EFFECTIVE_BLOCK_SIZE);
-        lock_block_range(fd, false, inodewa->addr, 1);
         if (is_existing_file(inodewa->inode)) {
+            unlock_block_range(fd, inodewa->addr, 1);
             signal_read(inodewa->inode);
+            lock_block_range(fd, inodewa->is_read, inodewa->addr, 1);
         }
     } else {
+        unlock_block_range(fd, inodewa->addr, 1);
         signal_write(inodewa->inode);
+        lock_block_range(fd, inodewa->is_read, inodewa->addr, 1);
     }
     cleanup_block(fd, (struct block *)inodewa->inode, inodewa->addr);
     free(inodewa);
@@ -673,7 +675,7 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, size_
     for (size_t i = 0; i < nb_inodes && nb_file_remaining > 0; i++) {
         int addr = 1 + nb_bitmaps + i; // Adresse de l'inode courant
 
-        struct inode_block *inode = load_inode_block(fd, i, false, nb_bitmaps, nb_threads_for_sha1,
+        struct inode_block *inode = load_inode_block(fd, i, to_read, nb_bitmaps, nb_threads_for_sha1,
                                                      &threads); // On load l'inode pour rechercher le fichier
         if (inode == NULL) {
             return NULL;
@@ -703,11 +705,13 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, size_
                 res->is_read = to_read;
                 cleanup_threads(threads, nb_threads_for_sha1); // On cleanup les threads de vérification
                 if (!to_read) {
-                    wait_write(inode); // On lock en écriture pour le fichier lui même
+                    unlock_block_range(fd, addr, 1); //  On doit unlock pour éviter de bloquer en changeant le sémaphore
+                    wait_write(inode);               // On lock en écriture pour le fichier lui même
+                    lock_block_range(fd, to_read, addr, 1); // On doit lock une nouvelle fois pour changer l'inode
                 } else {
-                    wait_read(inode);                    // On lock en lecture pour le fichier
-                    unlock_block_range(fd, addr, 1);     //  On doit delock une première fois en lecture
-                    lock_block_range(fd, true, addr, 1); // Pour le relock en lecture
+                    unlock_block_range(fd, addr, 1); // On doit unlock pour éviter de bloquer en changeant le sémaphore
+                    wait_read(inode);                // On lock en lecture pour le fichier
+                    lock_block_range(fd, to_read, addr, 1); // Pour le relock en lecture
                     if (!is_existing_file(inode) || !is_same_name_file(inode, name)) {
                         fprintf(stderr, "The file was modified before relocking it\n");
                         cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
@@ -1640,7 +1644,7 @@ struct inode_block_with_address *create_inode_of_container(int fd, const char *n
         return NULL;
     }
     struct inode_block *inode =
-        (struct inode_block *)load_block(fd, addr, false, nb_threads_for_sha1, &threads); // Load l'inode
+        (struct inode_block *)load_block(fd, addr, to_read, nb_threads_for_sha1, &threads); // Load l'inode
     if (inode == NULL) {
         return NULL;
     }
@@ -1650,17 +1654,19 @@ struct inode_block_with_address *create_inode_of_container(int fd, const char *n
         cleanup_block(fd, (struct block *)inode, addr);
         return NULL;
     }
-    if (to_read) { // Si on veut verrouiller en lecture
+    if (to_read) {                       // Si on veut verrouiller en lecture
+        unlock_block_range(fd, addr, 1); // On unlock pour ne pas bloquer lors de l'attente du sémaphore
         wait_read(inode);
-        unlock_block_range(fd, addr, 1);                                   // On unlock en écriture
-        lock_block_range(fd, true, addr, 1);                               // On relock en lecture
+        lock_block_range(fd, to_read, addr, 1);                            // On relock en lecture
         if (!is_existing_file(inode) || !is_same_name_file(inode, name)) { // Si le fichier a changé entre temps
             fprintf(stderr, "The file was modified before waiting it.\n");
             cleanup_block(fd, (struct block *)inode, addr);
             return NULL;
         }
     } else {
+        unlock_block_range(fd, addr, 1); // On unlock pour ne pas bloquer lors de l'attente du sémaphore
         wait_write(inode);
+        lock_block_range(fd, to_read, addr, 1); // On relock en écriture
     }
 
     struct inode_block_with_address *inodewa =

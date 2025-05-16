@@ -9,7 +9,7 @@
 #include <string.h>
 
 #define EFFECTIVE_BLOCK_SIZE 4000
-#define OTHER_DATA_SIZE 72
+#define OTHER_DATA_SIZE 4
 
 typedef enum type_block {
     Super = 1,
@@ -28,6 +28,9 @@ struct other_data {
 struct block_info {
     unsigned char hash[SHA_DIGEST_LENGTH];
     uint32_t type;
+    sem_t file_write_semaphore;
+    sem_t file_nb_readers_semaphore;
+    uint32_t file_nb_readers;
     struct other_data odata;
 };
 
