@@ -9,6 +9,7 @@
 #include "../command/df.h"
 #include "../command/help.h"
 #include "../command/input.h"
+#include "../command/lock.h"
 #include "../command/mkfs.h"
 #include "../command/mount.h"
 #include "../command/unmount.h"
