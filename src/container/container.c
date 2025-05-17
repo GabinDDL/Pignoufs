@@ -2429,88 +2429,6 @@ ssize_t get_nb_free_byte_of_container(int fd) {
     return nb_free_byte_of_inodes + EFFECTIVE_BLOCK_SIZE * sp->data.nb_l;
 }
 
-int free_data_block(int fd, int block_addr, size_t nb_bitmaps) {
-    size_t nb_blocks_per_bitmap = get_nb_blocks_per_bitmap();
-    size_t idx_bitmap = block_addr / nb_blocks_per_bitmap;
-    size_t byte_num = (block_addr % nb_blocks_per_bitmap) / CHAR_BIT;
-    size_t bit_num = (block_addr % nb_blocks_per_bitmap) % CHAR_BIT;
-
-    pthread_t *threads = NULL;
-    struct data_block *db = (struct data_block *)load_block(fd, block_addr, false, 1, &threads);
-    if (db == NULL) {
-        cleanup_threads(threads, 1);
-        return EXIT_FAILURE;
-    }
-
-    set_dealloc_allocatable_block((struct allocatable_block *)db);
-    cleanup_block(fd, (struct block *)db, block_addr);
-    cleanup_threads(threads, 1);
-
-    struct bitmap_block *bitmap = load_bitmap_block(fd, idx_bitmap, false, 1, &threads);
-    if (bitmap == NULL) {
-        cleanup_threads(threads, 1);
-        return EXIT_FAILURE;
-    }
-
-    bitmap->data.blocks[byte_num] |= (1 << (7 - bit_num));
-    get_hash_of(&bitmap->data, EFFECTIVE_BLOCK_SIZE, bitmap->info.hash);
-    cleanup_bitmap_block(fd, bitmap, idx_bitmap);
-    cleanup_threads(threads, 1);
-
-    return EXIT_SUCCESS;
-}
-
-void free_inode_data_blocks(int fd, struct inode_block *inode, size_t nb_bitmaps) {
-    // Libération des blocs directs
-    for (int j = 0; j < INODE_NB_ADDRESS - 1; j++) {
-        int addr = inode->data.addresses[j];
-        if (addr != -1) {
-            free_data_block(fd, addr, nb_bitmaps);
-            inode->data.addresses[j] = -1;
-        }
-    }
-
-    // Libération des blocs indirects simple
-    int indir = inode->data.addresses[INODE_NB_ADDRESS - 1];
-    if (indir != -1) {
-        // On libère les données du bloc indirect simple et son bloc
-        struct address_block *indir_block = (struct address_block *)load_block(fd, indir, false, 0, NULL);
-        if (indir_block) {
-            for (int i = 0; i < ADDRESS_BLOCK_LEN; i++) {
-                if (indir_block->address[i] != -1) {
-                    free_data_block(fd, indir_block->address[i], nb_bitmaps);
-                }
-            }
-            cleanup_block(fd, (struct block *)indir_block, indir);
-            free_data_block(fd, indir, nb_bitmaps);
-        }
-        inode->data.addresses[INODE_NB_ADDRESS - 1] = -1;
-    }
-
-    // Libération des blocs doubles et blocs simples/données
-    uint32_t dbl = inode->data.double_interaction_block_nb;
-    if ((int)dbl != -1 && dbl != 0) {
-        int addresses[1024];
-        size_t nb_datas_to_remove = inode->data.size;
-        size_t nb_simple_to_remove = 0;
-
-        ssize_t nb_addrs = remove_simple_addresses_of_double_block(fd, inode, addresses, inode->data.size,
-                                                                   nb_simple_to_remove, true, &nb_datas_to_remove);
-
-        if (nb_addrs < 0) {
-            fprintf(stderr, "Error while removing double blocks\n");
-            return;
-        }
-
-        // Libérer tous les blocs
-        for (ssize_t i = 0; i < nb_addrs; i++) {
-            free_data_block(fd, addresses[i], nb_bitmaps);
-        }
-
-        inode->data.double_interaction_block_nb = -1;
-    }
-}
-
 void remove_inodes(int fd, char **files, int size) {
     struct super_block *sp = get_super_block_to_read(fd);
     if (sp == NULL)
@@ -2529,7 +2447,9 @@ void remove_inodes(int fd, char **files, int size) {
             continue;
         }
 
-        free_inode_data_blocks(fd, inodewa->inode, nb_bitmaps);
+        size_t size = compute_nb_block_data_with_size(inodewa->inode->data.size);
+
+        remove_nb_block_data_of_file(fd, inodewa->inode, size);
 
         if (deallocate_inode_block(fd, files[i], sp) == EXIT_FAILURE) {
             printf("Failure when removing %s !\n", files[i]);
