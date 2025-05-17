@@ -132,6 +132,6 @@ ssize_t get_nb_free_byte_of_container(int fd);
 /**
  * Supression des inodes donnés en argument
  */
-void remove_inodes(const char *container_path, char **files, int size);
+void remove_inodes(int fd, char **files, int size);
 
 #endif // CONTAINER_H

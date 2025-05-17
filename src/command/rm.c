@@ -15,7 +15,7 @@ int rm_cmd(struct command *c) {
     int size = 0;
     for (int i = 0; i < c->nb_args; i++) {
         if (!is_system_name_file(c->args[i])) {
-            fprintf(stderr, "%s doesn't exist !\n", c->args[i]);
+            fprintf(stderr, "%s isn't a system file !\n", c->args[i]);
             continue;
 
         } else {
@@ -29,7 +29,9 @@ int rm_cmd(struct command *c) {
         return EXIT_FAILURE;
     }
 
-    remove_inodes(c->container_path, files, size);
+    int fd = open_container_to_read_write(c->container_path);
+    if (fd != 0)
+        remove_inodes(fd, files, size);
 
     free(files);
     return EXIT_SUCCESS;
