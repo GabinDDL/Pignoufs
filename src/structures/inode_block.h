@@ -14,7 +14,7 @@
 
 #define INODE_NAME_LEN 256
 #define INODE_NB_ADDRESS 900
-#define INODE_EXTENSION_SIZE 84
+#define INODE_EXTENSION_SIZE 120
 #define MAX_INODE_SIZE 4003600000
 
 struct inode_block_data {
@@ -26,8 +26,6 @@ struct inode_block_data {
     char name[INODE_NAME_LEN];
     int addresses[INODE_NB_ADDRESS];
     uint32_t double_interaction_block_nb;
-    sem_t write_semaphore;
-    uint32_t nb_readers;
     uint8_t extension[INODE_EXTENSION_SIZE];
 };
 
@@ -110,6 +108,16 @@ void wait_write(struct inode_block *i);
  * Signale en écriture en laissant la place au prochain arrivant
  */
 void signal_write(struct inode_block *i);
+
+/**
+ * Change le flag du lock pour read en fonction de to_lock
+ */
+void change_lock_to_read(struct inode_block *i, bool to_lock);
+
+/**
+ * Change le flag du lock pour write en fonction de to_lock
+ */
+void change_lock_to_write(struct inode_block *i, bool to_lock);
 
 /**
  * Retourne true si le fichier est un fichier existant

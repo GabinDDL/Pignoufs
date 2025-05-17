@@ -22,8 +22,8 @@ int cp_cmd(struct command *command) {
     }
     int res = EXIT_FAILURE;
     if (is_system_file1 && !is_system_file2) { // Si le premier est un fichier du système et pas le deuxième
-        // On prend l'inode qui doit exister, en lecture
-        struct inode_block_with_address *inodewa = get_inode_of_container(fd, command->args[0], false, true);
+        // On prend l'inode qui doit exister, en lecture et avec les blocs verrouillés
+        struct inode_block_with_address *inodewa = get_inode_of_container(fd, command->args[0], false, true, true);
         if (inodewa == NULL) {
             goto cleanup;
         }
@@ -34,8 +34,8 @@ int cp_cmd(struct command *command) {
     }
     if (!is_system_file1 &&
         is_system_file2) { // Si le premier fichier n'est pas un fichier du système et le deuxième oui
-        // On prend l'inode qui peut être créer, en écriture
-        struct inode_block_with_address *inodewa = get_inode_of_container(fd, command->args[1], true, false);
+        // On prend l'inode qui peut être créer, en écriture et avec les blocs verrouillés
+        struct inode_block_with_address *inodewa = get_inode_of_container(fd, command->args[1], true, false, true);
         if (inodewa == NULL) {
             goto cleanup;
         }
@@ -45,11 +45,11 @@ int cp_cmd(struct command *command) {
         goto cleanup;
     }
     // Si les deux fichiers sont du système
-    struct inode_block_with_address *inodewa1 = get_inode_of_container(fd, command->args[0], false, true);
+    struct inode_block_with_address *inodewa1 = get_inode_of_container(fd, command->args[0], false, true, true);
     if (inodewa1 == NULL) {
         goto cleanup;
     }
-    struct inode_block_with_address *inodewa2 = get_inode_of_container(fd, command->args[1], true, false);
+    struct inode_block_with_address *inodewa2 = get_inode_of_container(fd, command->args[1], true, false, true);
     if (inodewa2 == NULL) {
         cleanup_inode_block_with_address(fd, inodewa1);
         goto cleanup;

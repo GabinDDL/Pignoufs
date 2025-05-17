@@ -21,8 +21,7 @@ int run_command(struct command *command) {
             perror("TODO rm command");
             return EXIT_FAILURE;
         case Lock:
-            perror("TODO lock command");
-            return EXIT_FAILURE;
+            return lock_cmd(command);
         case Chmod:
             perror("TODO chmod command");
             return EXIT_FAILURE;

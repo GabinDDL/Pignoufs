@@ -640,41 +640,44 @@ struct block *load_block(int fd, size_t addr, bool to_read, unsigned nb_threads,
 }
 
 void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *inodewa) {
+    if (inodewa->is_block_locked) {               // Si un block a été lock
+        unlock_block_range(fd, inodewa->addr, 1); // L'unlock
+    }
+    lock_block_range(fd, false, inodewa->addr, 1); // On lock en écriture pour le changement de flag
     if (inodewa->is_read) {
-        unlock_block_range(fd, inodewa->addr, EFFECTIVE_BLOCK_SIZE);
-        lock_block_range(fd, false, inodewa->addr, 1);
-        if (is_existing_file(inodewa->inode)) {
-            signal_read(inodewa->inode);
-        }
+        signal_read(inodewa->inode);
+        change_lock_to_read(inodewa->inode, false);
     } else {
         signal_write(inodewa->inode);
+        change_lock_to_write(inodewa->inode, false);
     }
-    cleanup_block(fd, (struct block *)inodewa->inode, inodewa->addr);
+    unlock_block_range(fd, inodewa->addr, 1); // On unlock après le changement de flag
+    munmap(inodewa->inode, get_block_size());
     free(inodewa);
 }
 
 /**
  * Renvoie si il existe, l'inode du ficher de nom "name" en parcourant les inodes
  * et renvoie cet inode avec son adresse, et lock en lecture ou en écriture sur
- * les 2 systèmes de lock en fonction de to_read
+ * les 2 systèmes de lock en fonction de to_read, et en lockant l'inode
  *
  * Le superblock doit être lock en lecture au moins pour être sûr que le nombre de fichier
  * ne change pas entre temps
  */
-struct inode_block_with_address *get_inode_block(int fd, const char *name, size_t nb_bitmaps, size_t nb_inodes,
-                                                 size_t nbf, bool to_read) {
+struct inode_block_with_address *get_inode_block(int fd, const char *name, struct super_block *sp, bool to_read,
+                                                 bool lock_blocks) {
     if (!is_system_name_file(name)) {
         return NULL;
     }
     unsigned nb_threads_for_sha1 = 1;
     pthread_t *threads = NULL;
 
-    int nb_file_remaining = nbf; // Nombre de fichiers à visiter restant
-    for (size_t i = 0; i < nb_inodes && nb_file_remaining > 0; i++) {
-        int addr = 1 + nb_bitmaps + i; // Adresse de l'inode courant
+    unsigned nb_bitmaps = sp->data.nb_b - (1 + sp->data.nb_a + sp->data.nb_i); // Nombre de bitmaps
 
-        struct inode_block *inode = load_inode_block(fd, i, false, nb_bitmaps, nb_threads_for_sha1,
-                                                     &threads); // On load l'inode pour rechercher le fichier
+    int nb_file_remaining = sp->data.nb_f; // Nombre de fichiers à visiter restant
+    for (size_t i = 0; i < sp->data.nb_i && nb_file_remaining > 0; i++) {
+        int addr = 1 + nb_bitmaps + i; // Adresse de l'inode courant
+        struct inode_block *inode = load_inode_block(fd, i, false, nb_bitmaps, nb_threads_for_sha1, &threads);
         if (inode == NULL) {
             return NULL;
         }
@@ -701,19 +704,37 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, size_
                 res->addr = addr;
                 res->inode = inode;
                 res->is_read = to_read;
+                res->is_block_locked = lock_blocks;
+
                 cleanup_threads(threads, nb_threads_for_sha1); // On cleanup les threads de vérification
+
+                unlock_block_range(fd, 0, 1); // On unlock les blocs avant d'attendre un potentiel verrou
+                unlock_block_range(fd, addr, 1);
                 if (!to_read) {
                     wait_write(inode); // On lock en écriture pour le fichier lui même
                 } else {
-                    wait_read(inode);                    // On lock en lecture pour le fichier
-                    unlock_block_range(fd, addr, 1);     //  On doit delock une première fois en lecture
-                    lock_block_range(fd, true, addr, 1); // Pour le relock en lecture
-                    if (!is_existing_file(inode) || !is_same_name_file(inode, name)) {
-                        fprintf(stderr, "The file was modified before relocking it\n");
-                        cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
-                        cleanup_inode_block_with_address(fd, res);
-                        return NULL;
+                    wait_read(inode); // On lock en lecture pour le fichier
+                }
+                lock_block_range(fd, false, addr, 1); // On verrouille pour changer le flag en fonction du lock pris
+                if (!to_read) {
+                    change_lock_to_write(inode, true);
+                } else {
+                    change_lock_to_read(inode, true);
+                }
+                if (!lock_blocks) { // Si on ne voulait de base pas de lock, on le retire
+                    unlock_block_range(fd, addr, 1);
+                } else {
+                    if (to_read) { // Sinon on le change si c'est read, car il est de base sur write
+                        unlock_block_range(fd, addr, 1);
+                        lock_block_range(fd, true, addr, 1);
                     }
+                }
+                lock_block_range(fd, to_read, 0, 1); // On relock le superbloc
+                if (!is_existing_file(inode) || !is_same_name_file(inode, name)) {
+                    fprintf(stderr, "The file was modified before relocking it\n");
+                    cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
+                    cleanup_inode_block_with_address(fd, res);
+                    return NULL;
                 }
                 return res;
             }
@@ -770,10 +791,7 @@ cleanup:
  */
 int deallocate_inode_block(int fd, const char *name, struct super_block *sp) {
     int res = EXIT_FAILURE;
-    size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
-    size_t nb_inodes = sp->data.nb_i;
-    size_t nb_files = sp->data.nb_f;
-    struct inode_block_with_address *inodewa = get_inode_block(fd, name, nb_bitmaps, nb_inodes, nb_files, false);
+    struct inode_block_with_address *inodewa = get_inode_block(fd, name, sp, false, true);
 
     if (inodewa == NULL || !is_existing_file(inodewa->inode) ||
         strcmp(inodewa->inode->data.name, name) != 0) { // Le fichier n'existe pas ou a été modifié entre temps
@@ -781,6 +799,8 @@ int deallocate_inode_block(int fd, const char *name, struct super_block *sp) {
         goto cleanup;
     }
 
+    size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
+    size_t nb_inodes = sp->data.nb_i;
     if (deallocate_allocated_inode(fd, inodewa, nb_bitmaps, nb_inodes) == EXIT_FAILURE) { // On désalloue l'inode
         goto cleanup;
     }
@@ -1640,7 +1660,7 @@ struct inode_block_with_address *create_inode_of_container(int fd, const char *n
         return NULL;
     }
     struct inode_block *inode =
-        (struct inode_block *)load_block(fd, addr, false, nb_threads_for_sha1, &threads); // Load l'inode
+        (struct inode_block *)load_block(fd, addr, to_read, nb_threads_for_sha1, &threads); // Load l'inode
     if (inode == NULL) {
         return NULL;
     }
@@ -1650,17 +1670,19 @@ struct inode_block_with_address *create_inode_of_container(int fd, const char *n
         cleanup_block(fd, (struct block *)inode, addr);
         return NULL;
     }
-    if (to_read) { // Si on veut verrouiller en lecture
+    if (to_read) {                       // Si on veut verrouiller en lecture
+        unlock_block_range(fd, addr, 1); // On unlock pour ne pas bloquer lors de l'attente du sémaphore
         wait_read(inode);
-        unlock_block_range(fd, addr, 1);                                   // On unlock en écriture
-        lock_block_range(fd, true, addr, 1);                               // On relock en lecture
+        lock_block_range(fd, to_read, addr, 1);                            // On relock en lecture
         if (!is_existing_file(inode) || !is_same_name_file(inode, name)) { // Si le fichier a changé entre temps
             fprintf(stderr, "The file was modified before waiting it.\n");
             cleanup_block(fd, (struct block *)inode, addr);
             return NULL;
         }
     } else {
+        unlock_block_range(fd, addr, 1); // On unlock pour ne pas bloquer lors de l'attente du sémaphore
         wait_write(inode);
+        lock_block_range(fd, to_read, addr, 1); // On relock en écriture
     }
 
     struct inode_block_with_address *inodewa =
@@ -1672,10 +1694,16 @@ struct inode_block_with_address *create_inode_of_container(int fd, const char *n
     inodewa->addr = addr;
     inodewa->inode = inode;
     inodewa->is_read = to_read;
+    inodewa->is_block_locked = true;
     return inodewa;
 }
 
-struct inode_block_with_address *get_inode_of_container(int fd, const char *name, bool can_create, bool to_read) {
+struct inode_block_with_address *get_inode_of_container(int fd, const char *name, bool can_create, bool to_read,
+                                                        bool lock_blocks) {
+    if (!lock_blocks && can_create) {
+        fprintf(stderr, "Cannot create and not locking block\n");
+        return NULL;
+    }
     size_t nb_threads_for_sha1 = 1;
     pthread_t *threads = NULL;
     struct super_block *sp = load_super_block(fd, false, nb_threads_for_sha1, &threads); // On load le superblock
@@ -1683,11 +1711,8 @@ struct inode_block_with_address *get_inode_of_container(int fd, const char *name
         return NULL;
     }
     cleanup_threads(threads, nb_threads_for_sha1);
-    size_t nb_bitmaps = sp->data.nb_b - sp->data.nb_i - sp->data.nb_a - 1;
-    size_t nb_inodes = sp->data.nb_i;
-    size_t nb_files = sp->data.nb_f;
-    struct inode_block_with_address *inodewa =
-        get_inode_block(fd, name, nb_bitmaps, nb_inodes, nb_files, to_read); // On récupère l'inode si elle existe déjà
+    struct inode_block_with_address *inodewa = get_inode_block(fd, name, sp, to_read,
+                                                               lock_blocks); // On récupère l'inode si elle existe déjà
     if (inodewa != NULL) {                                                   // Il existe déjà
         cleanup_super_block(fd, sp);
         return inodewa;

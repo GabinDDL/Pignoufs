@@ -26,7 +26,7 @@ int cat_cmd(struct command *c) {
     }
 
     /* Récupération de l'inode */
-    struct inode_block_with_address *inodewa = get_inode_of_container(fd, c->args[0], false, true);
+    struct inode_block_with_address *inodewa = get_inode_of_container(fd, c->args[0], false, true, true);
     if (inodewa == NULL) {
         close(fd);
         return EXIT_FAILURE;

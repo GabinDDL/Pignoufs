@@ -31,6 +31,7 @@ struct inode_block_with_address {
     struct inode_block *inode;
     int addr;
     bool is_read;
+    bool is_block_locked;
 };
 
 /**
@@ -57,9 +58,11 @@ int deallocate_allocatable_blocks(int fd, int *block_addrs, size_t size);
 
 /**
  * Renvoie l'inode de nom name, la crée si elle n'existe pas déjà et si can_create, en la verrouillant en fonction
- * de to_read : si true en lecture, si false en écriture
+ * de to_read : si true en lecture, si false en écriture, et lock ou non les blocs selon lock_blocks
+ * La fonction renverra une erreur si can_create et !lock_blocks
  */
-struct inode_block_with_address *get_inode_of_container(int fd, const char *name, bool can_create, bool to_read);
+struct inode_block_with_address *get_inode_of_container(int fd, const char *name, bool can_create, bool to_read,
+                                                        bool lock_blocks);
 
 /**
  * Nettoie la structure d'inode en l'unlockant en même temps
