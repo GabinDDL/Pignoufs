@@ -44,7 +44,7 @@ int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable);
  * Monte le conteneur pour les sémaphores destinés à verrouiller les blocs si mount à true
  * Démonte les sémaphores sinon
  */
-int manage_container_mount(char *path, bool mount);
+int manage_container_mount(int fd, bool mount);
 
 /**
  * Alloue une liste de blocs allouables de taille size et renvoie les adresses

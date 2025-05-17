@@ -456,12 +456,7 @@ cleanup:
     return EXIT_FAILURE;
 }
 
-int manage_container_mount(char *path, bool mount) {
-    int fd = open_container_to_read_write(path); // On ouvre le conteneur
-    if (fd == -1) {
-        return EXIT_FAILURE;
-    }
-
+int manage_container_mount(int fd, bool mount) {
     size_t block_size = get_block_size();
 
     // On récupère d'abord les informations du superblock
