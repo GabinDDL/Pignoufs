@@ -141,6 +141,18 @@ ssize_t get_nb_free_byte_of_container(int fd);
  */
 void remove_inodes(int fd, char **files, int size);
 
+
+/**
+ * Change les droits des fichiers dont le nom est dans la liste
+*/
 int change_rights(int fd, char **list, bool read, bool changed_read, bool write, bool changed_write, int size);
+
+/**
+* Vérifie si le conteneur est valide en faisant plusieurs vérifications comme
+ * la vérification de SHA-1 ou du type des blocs
+ *
+ * Renvoie EXIT_FAILURE si ne réussis pas
+ */
+int verify_container(int fd);
 
 #endif // CONTAINER_H
