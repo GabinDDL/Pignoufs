@@ -7,6 +7,8 @@
 #define MAGIC_NUMBER_SIZE 8
 #define SUPER_BLOCK_ZERO 3972
 
+#define MAGIC_NUMBER "pignoufs"
+
 struct super_block_data {
     char magic[MAGIC_NUMBER_SIZE];
     int32_t nb_b;

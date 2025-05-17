@@ -11,8 +11,7 @@ struct super_block *get_init_super_block(int32_t nb_b, int32_t nb_i, int32_t nb_
     memset(sp_block, 0, block_size);                                      // Les autres valeurs sont des 0
     sp_block->info.type = Super;
 
-    char m[sizeof(sp_block->data.magic)] = "pignoufs"; // valeur magique
-    memmove(sp_block->data.magic, m, sizeof(sp_block->data.magic));
+    memmove(sp_block->data.magic, MAGIC_NUMBER, MAGIC_NUMBER_SIZE);
 
     sp_block->data.nb_b = nb_b;
     sp_block->data.nb_i = nb_i;
