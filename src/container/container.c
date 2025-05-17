@@ -273,7 +273,11 @@ void *verify_sha1_range(void *arg) {
     struct block_range_thread_arg *thread_arg = arg;
 
     for (size_t i = thread_arg->start; i < thread_arg->end; i++) { // On parcourt la rangée de blocs
-        verify_sha1(&(thread_arg->blocks[i]));                     // On vérifie le SHA1 pour le bloc de la rangée
+        if (verify_sha1(&(thread_arg->blocks[i])) != EXIT_SUCCESS) // On vérifie le SHA1 pour le bloc de la rangée
+        {
+            free(arg);
+            pthread_exit((void *)EXIT_FAILURE);
+        }
     }
     free(arg);
     pthread_exit((void *)EXIT_SUCCESS);
