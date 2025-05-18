@@ -2566,6 +2566,8 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
         entry->addr = addr;
         entry->inode = inode;
         entry->is_read = true;
+        entry->is_block_locked = true;
+        entry->is_file_locked = false;
         list[count++] = entry;
 
         cleanup_threads(threads, nb_threads_for_sha1);
