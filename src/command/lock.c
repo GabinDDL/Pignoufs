@@ -38,7 +38,8 @@ int lock_cmd(struct command *command) {
         goto cleanup;
     }
     // On prend l'inode qui ne peut pas être crée, avec les droit selon le lock
-    struct inode_block_with_address *inodewa = get_inode_of_container(fd, command->args[0], false, to_read, false);
+    struct inode_block_with_address *inodewa =
+        get_inode_of_container(fd, command->args[0], false, to_read, false, true);
     if (inodewa == NULL) {
         goto cleanup;
     }

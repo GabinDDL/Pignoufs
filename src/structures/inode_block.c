@@ -133,14 +133,10 @@ int change_name_file(struct inode_block *inode, const char *name) {
 }
 
 int set_flags_inode_block(struct inode_block *i, uint32_t flags) {
-    if (flags > 0) {
-        perror("Flags donnés non valides : l'existence du fichier a été changé\n");
-        return EXIT_FAILURE;
-    }
     int nbbit_in_int = 32;
     int mask = 1 << (nbbit_in_int - 6);
     if ((flags & mask) != (i->data.flags & mask)) {
-        perror("Flags donnés non valides : le format de l'inode a été changé\n");
+        perror("Flags given are invalid: inode format has been changed\n");
         return EXIT_FAILURE;
     }
     i->data.flags = flags;
@@ -233,7 +229,7 @@ bool have_right_to_read(struct inode_block *i) {
 }
 
 bool have_right_to_write(struct inode_block *i) {
-    return ((1U << (CHAR_BIT - 2)) & (i->data.flags)) > 0;
+    return ((1U << (CHAR_BIT - 3)) & (i->data.flags)) > 0;
 }
 
 bool is_same_name_file(struct inode_block *i, const char *name) {

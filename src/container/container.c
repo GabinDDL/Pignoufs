@@ -643,15 +643,17 @@ void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *i
     if (inodewa->is_block_locked) {               // Si un block a été lock
         unlock_block_range(fd, inodewa->addr, 1); // L'unlock
     }
-    lock_block_range(fd, false, inodewa->addr, 1); // On lock en écriture pour le changement de flag
-    if (inodewa->is_read) {
-        signal_read(inodewa->inode);
-        change_lock_to_read(inodewa->inode, false);
-    } else {
-        signal_write(inodewa->inode);
-        change_lock_to_write(inodewa->inode, false);
+    if (inodewa->is_file_locked) {
+        lock_block_range(fd, false, inodewa->addr, 1); // On lock en écriture pour le changement de flag
+        if (inodewa->is_read) {
+            signal_read(inodewa->inode);
+            change_lock_to_read(inodewa->inode, false);
+        } else {
+            signal_write(inodewa->inode);
+            change_lock_to_write(inodewa->inode, false);
+        }
+        unlock_block_range(fd, inodewa->addr, 1); // On unlock après le changement de flag
     }
-    unlock_block_range(fd, inodewa->addr, 1); // On unlock après le changement de flag
     munmap(inodewa->inode, get_block_size());
     free(inodewa);
 }
@@ -665,7 +667,7 @@ void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *i
  * ne change pas entre temps
  */
 struct inode_block_with_address *get_inode_block(int fd, const char *name, struct super_block *sp, bool to_read,
-                                                 bool lock_blocks) {
+                                                 bool lock_blocks, bool lock_file) {
     if (!is_system_name_file(name)) {
         return NULL;
     }
@@ -683,12 +685,12 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, struc
         }
         if (is_existing_file(inode)) {            // Si c'est un fichier existant
             if (is_same_name_file(inode, name)) { // Si le fichier a le même nom
-                if (to_read && !have_right_to_read(inode)) {
+                if (lock_file && to_read && !have_right_to_read(inode)) {
                     fprintf(stderr, "There is not the right to read this file\n");
                     cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
                     cleanup_inode_block(fd, inode, i, nb_bitmaps);
                     return NULL;
-                } else if (!to_read && !have_right_to_write(inode)) {
+                } else if (lock_file && !to_read && !have_right_to_write(inode)) {
                     fprintf(stderr, "There is not the right to write in this file\n");
                     cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
                     cleanup_inode_block(fd, inode, i, nb_bitmaps);
@@ -705,21 +707,24 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, struc
                 res->inode = inode;
                 res->is_read = to_read;
                 res->is_block_locked = lock_blocks;
+                res->is_file_locked = lock_file;
 
                 cleanup_threads(threads, nb_threads_for_sha1); // On cleanup les threads de vérification
 
-                unlock_block_range(fd, 0, 1); // On unlock les blocs avant d'attendre un potentiel verrou
-                unlock_block_range(fd, addr, 1);
-                if (!to_read) {
-                    wait_write(inode); // On lock en écriture pour le fichier lui même
-                } else {
-                    wait_read(inode); // On lock en lecture pour le fichier
-                }
-                lock_block_range(fd, false, addr, 1); // On verrouille pour changer le flag en fonction du lock pris
-                if (!to_read) {
-                    change_lock_to_write(inode, true);
-                } else {
-                    change_lock_to_read(inode, true);
+                if (lock_file) {
+                    unlock_block_range(fd, 0, 1); // On unlock les blocs avant d'attendre un potentiel verrou
+                    unlock_block_range(fd, addr, 1);
+                    if (!to_read) {
+                        wait_write(inode); // On lock en écriture pour le fichier lui même
+                    } else {
+                        wait_read(inode); // On lock en lecture pour le fichier
+                    }
+                    lock_block_range(fd, false, addr, 1); // On verrouille pour changer le flag en fonction du lock pris
+                    if (!to_read) {
+                        change_lock_to_write(inode, true);
+                    } else {
+                        change_lock_to_read(inode, true);
+                    }
                 }
                 if (!lock_blocks) { // Si on ne voulait de base pas de lock, on le retire
                     unlock_block_range(fd, addr, 1);
@@ -729,7 +734,9 @@ struct inode_block_with_address *get_inode_block(int fd, const char *name, struc
                         lock_block_range(fd, true, addr, 1);
                     }
                 }
-                lock_block_range(fd, to_read, 0, 1); // On relock le superbloc
+                if (lock_file) {
+                    lock_block_range(fd, to_read, 0, 1); // On relock le superbloc
+                }
                 if (!is_existing_file(inode) || !is_same_name_file(inode, name)) {
                     fprintf(stderr, "The file was modified before relocking it\n");
                     cleanup_threads(threads, nb_threads_for_sha1); // On cleanup tout
@@ -1681,11 +1688,12 @@ struct inode_block_with_address *create_inode_of_container(int fd, const char *n
     inodewa->inode = inode;
     inodewa->is_read = to_read;
     inodewa->is_block_locked = true;
+    inodewa->is_file_locked = true;
     return inodewa;
 }
 
 struct inode_block_with_address *get_inode_of_container(int fd, const char *name, bool can_create, bool to_read,
-                                                        bool lock_blocks) {
+                                                        bool lock_blocks, bool lock_file) {
     if (!lock_blocks && can_create) {
         fprintf(stderr, "Cannot create and not locking block\n");
         return NULL;
@@ -1697,9 +1705,9 @@ struct inode_block_with_address *get_inode_of_container(int fd, const char *name
         return NULL;
     }
     cleanup_threads(threads, nb_threads_for_sha1);
-    struct inode_block_with_address *inodewa = get_inode_block(fd, name, sp, to_read,
-                                                               lock_blocks); // On récupère l'inode si elle existe déjà
-    if (inodewa != NULL) {                                                   // Il existe déjà
+    struct inode_block_with_address *inodewa =
+        get_inode_block(fd, name, sp, to_read, lock_blocks, lock_file); // On récupère l'inode si elle existe déjà
+    if (inodewa != NULL) {                                              // Il existe déjà
         cleanup_super_block(fd, sp);
         return inodewa;
     }
@@ -2425,7 +2433,7 @@ void remove_inodes(int fd, char **files, int size) {
         return;
 
     for (int i = 0; i < size; i++) {
-        struct inode_block_with_address *inodewa = get_inode_block(fd, files[i], sp, false, true);
+        struct inode_block_with_address *inodewa = get_inode_block(fd, files[i], sp, false, true, true);
 
         if (inodewa == NULL || !is_existing_file(inodewa->inode) || !is_same_name_file(inodewa->inode, files[i])) {
             fprintf(stderr, "File %s does not exist !\n", files[i]);

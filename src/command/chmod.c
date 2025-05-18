@@ -62,7 +62,7 @@ int chmod_cmd(struct command *c) {
     }
 
     for (int j = 0; j < size; j++) {
-        struct inode_block_with_address *inodewa = get_inode_of_container(fd, list[j], false, false, false);
+        struct inode_block_with_address *inodewa = get_inode_of_container(fd, list[j], false, false, false, false);
         if (inodewa == NULL) {
             close(fd);
             for (int x = 0; x < size; x++)
