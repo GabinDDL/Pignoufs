@@ -40,7 +40,7 @@ int ls_cmd(struct command *c) {
     }
 
     if (option_t) {
-        qsort(list, size, sizeof(*list), compare_str);
+        qsort(inodes, nb_inodes, sizeof(*inodes), compare_str);
     }
 
     for (int j = 0; j < nb_inodes; j++) {

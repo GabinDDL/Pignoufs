@@ -2509,7 +2509,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
     int nb_inodes = sp->data.nb_i;
     int correct_size = (size > 0) ? size : nb_inodes;
 
-    bool *found_args = malloc(correct_size * sizeof(bool));
+    bool *found_args = calloc(correct_size, sizeof(*found_args));
     struct inode_block_with_address **list= malloc(correct_size * sizeof(*list));
 
     if (list == NULL || found_args == NULL) {
@@ -2522,6 +2522,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
     pthread_t *threads = NULL;
     size_t nb_threads_for_sha1 = 1;
     int count = 0;
+    bool error = false;
 
     for (int32_t i = 0; i < nb_inodes; i++) {
         int addr = 1 + *nb_bitmaps + i;
@@ -2529,19 +2530,12 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
         struct inode_block *inode = load_inode_block(fd, i, true, *nb_bitmaps, nb_threads_for_sha1, &threads);
         if (inode == NULL) {
             cleanup_threads(threads, nb_threads_for_sha1);
-            for (int j = 0; j < count; j++) {
-                cleanup_inode_block_with_address(fd, list[j]);
-                free(list[j]);
-            }
-            free(list);
-            free(found_args);
-            *out_list = NULL;
-            return -1;
+            error = true;
+            break;
         }
 
         if (!is_existing_file(inode) || (size > 0 && list_args && !contains(list_args, size, inode))) {
             cleanup_threads(threads, nb_threads_for_sha1);
-            cleanup_inode_block(fd, inode, i, *nb_bitmaps);
             continue;
         }
 
@@ -2558,15 +2552,8 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
         if (entry == NULL) {
             perror("Error malloc inode_block_with_address");
             cleanup_threads(threads, nb_threads_for_sha1);
-            cleanup_inode_block(fd, inode, i, *nb_bitmaps);
-            for (int j = 0; j < count; j++) {
-                cleanup_inode_block_with_address(fd, list[j]);
-                free(list[j]);
-            }
-            free(list);
-            free(found_args);
-            *out_list = NULL;
-            return -1;
+            error = true;
+            break;
         }
 
         entry->addr = addr;
@@ -2580,20 +2567,16 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
         cleanup_threads(threads, nb_threads_for_sha1);
     }
 
-    bool all_found = true;
     for (int i = 0; i < size; i++) {
         if (!found_args[i]) {
             fprintf(stderr, "File '%s' not found.\n", list_args[i]);
-            all_found = false;
+            error = true;
         }
     }
 
 
-    if (count == 0 || !all_found) {
-        for (int j = 0; j < count; j++) {
-            cleanup_inode_block_with_address(fd, list[j]);
-            free(list[j]);
-        }
+    if (count == 0 || error) {
+        for (int j = 0; j < count; j++) free(list[j]);
         free(list);
         free(found_args);
         *out_list = NULL;
