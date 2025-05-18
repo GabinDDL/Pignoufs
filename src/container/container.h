@@ -32,6 +32,7 @@ struct inode_block_with_address {
     int addr;
     bool is_read;
     bool is_block_locked;
+    bool is_file_locked;
 };
 
 /**
@@ -58,11 +59,12 @@ int deallocate_allocatable_blocks(int fd, int *block_addrs, size_t size);
 
 /**
  * Renvoie l'inode de nom name, la crée si elle n'existe pas déjà et si can_create, en la verrouillant en fonction
- * de to_read : si true en lecture, si false en écriture, et lock ou non les blocs selon lock_blocks
+ * de to_read : si true en lecture, si false en écriture, lock ou non les blocs selon lock_blocks, et lock le fichier
+ * ou non selon lock_file
  * La fonction renverra une erreur si can_create et !lock_blocks
  */
 struct inode_block_with_address *get_inode_of_container(int fd, const char *name, bool can_create, bool to_read,
-                                                        bool lock_blocks);
+                                                        bool lock_blocks, bool lock_file);
 
 /**
  * Nettoie la structure d'inode en l'unlockant en même temps
@@ -133,5 +135,7 @@ ssize_t get_nb_free_byte_of_container(int fd);
  * Supression des inodes donnés en argument
  */
 void remove_inodes(int fd, char **files, int size);
+
+int change_rights(int fd, char **list, bool read, bool changed_read, bool write, bool changed_write, int size);
 
 #endif // CONTAINER_H
