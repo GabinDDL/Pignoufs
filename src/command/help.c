@@ -8,7 +8,7 @@ void print_help() {
     printf("- \033[1mmkfs fsname nb_i nb_a\033[0m : creates a new file system, stored in the container (regular "
            "file) "
            "fsname with nb i inodes (all empty) and nb a allocatable blocks (also all empty).\n\n");
-    printf("- \033[1mTODO ls fsname\033[0m : displays the name of all files stored in the filesystem "
+    printf("- \033[1mls fsname\033[0m : displays the name of all files stored in the filesystem "
            "\033[1mfsname\033[0m displays more details with \033[1m-l\033[0m as arguments, and sorts with "
            "\033[1m-t\033[0m.\n\n");
     printf(

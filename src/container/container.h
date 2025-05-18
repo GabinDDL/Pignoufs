@@ -8,6 +8,7 @@
 #include "../structures/inode_block.h"
 #include "../structures/super_block.h"
 #include "../utils/int_utils.h"
+#include "../utils/string_utils.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -108,6 +109,11 @@ int write_input_into_inode(int fd, struct inode_block *inode, bool overwrite);
  * si c'est possible
  */
 int add_data_file_into_inode(int fd, const char *fic, struct inode_block *inode);
+
+/**
+ * Renvoie le nombre d'inodes alloués en plus d'initialiser leur liste
+ */
+int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb_bitmaps, char **list_args, int size);
 
 /**
  * Affichage de toutes les données de l'inode donnée en argument

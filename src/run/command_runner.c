@@ -11,8 +11,7 @@ int run_command(struct command *command) {
         case Mkfs:
             return mkfs_cmd(command);
         case Ls:
-            perror("TODO ls command");
-            return EXIT_FAILURE;
+            return ls_cmd(command);
         case Df:
             return df_cmd(command);
         case Cp:
