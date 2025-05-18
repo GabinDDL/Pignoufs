@@ -2434,8 +2434,6 @@ void remove_inodes(int fd, char **files, int size) {
     if (sp == NULL)
         return;
 
-    size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
-
     for (int i = 0; i < size; i++) {
         struct inode_block_with_address *inodewa =
             get_inode_block(fd, files[i], sp, true, true);
