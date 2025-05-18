@@ -8,6 +8,7 @@
 #include "../command/command.h"
 #include "../command/cp.h"
 #include "../command/df.h"
+#include "../command/fsck.h"
 #include "../command/help.h"
 #include "../command/input.h"
 #include "../command/lock.h"

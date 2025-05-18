@@ -10,5 +10,10 @@ int unmount_cmd(struct command *command) {
         fprintf(stderr, "Wrong number of argument for unmount : %ld should be 0.\n", command->nb_args);
         return EXIT_FAILURE;
     }
-    return manage_container_mount(command->container_path, false);
+    int fd = open_container_to_read_write(command->container_path); // On ouvre le conteneur
+    if (fd == -1) {
+        return EXIT_FAILURE;
+    }
+
+    return manage_container_mount(fd, false);
 }

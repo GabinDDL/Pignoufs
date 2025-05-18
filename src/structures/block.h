@@ -15,9 +15,9 @@ struct block {
 
 /**
  * Pour un block, vérifie si son hash dans son block_info correspond à celui calculable par ses datas
- * et affiche un message si un bloc est corrompu
+ * et affiche un message si un bloc est corrompu et renvois EXIT_FAILURE
  */
-void verify_sha1(struct block *blck);
+int verify_sha1(struct block *blck);
 
 /**
  * Pour un block, update son hash par rapport à ses données

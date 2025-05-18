@@ -47,8 +47,9 @@ void print_help() {
     printf("- \033[1maddinput fsname //file\033[0m : reads the standard input and writes it to the file named "
            "\033[1m//file\033[0m, just as \033[1mcat - >> file\033[0m would to a regular file.\n\n");
     printf("- \033[1mfsck fsname\033[0m : checks if the file system is valid: if the magic number is valid, if "
-           "the hashes of all blocks are valid and if the inodes and blocks declared free or allocated in the bitmap "
-           "are valid.\n\n");
+           "the hashes of all blocks are valid, if the inodes and blocks declared free or allocated in the bitmap "
+           "are valid, if types of block are coherent, if the container size is coherent and if super bloc "
+           "informations are coherent.\n\n");
     printf("- \033[1mmount fsname\033[0m : mount blocks locks tools for the container.\n\n");
     printf("- \033[1munmount fsname\033[0m : unmount blocks locks tools for the container.\n\n");
 }

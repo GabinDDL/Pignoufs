@@ -31,8 +31,7 @@ int run_command(struct command *command) {
         case AddInput:
             return addinput_cmd(command);
         case Fsck:
-            perror("TODO fsck command");
-            return EXIT_FAILURE;
+            return fsck_cmd(command);
         case Mount:
             return mount_cmd(command);
         case Unmount:
