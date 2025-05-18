@@ -77,36 +77,29 @@ int print_inode(struct inode_block_with_address *i, bool option_l) {
         return EXIT_SUCCESS;
     }
 
-    uint32_t flags = (&ib->data)->flags;
-    char perms[10] = "---------";
+    char perms[10] = "-------";
 
-    if (flags & 0x1)
-        perms[0] = 'r';
-    if (flags & 0x2)
-        perms[1] = 'w';
-    if (flags & 0x4)
-        perms[2] = 'x';
-    if (flags & 0x8)
-        perms[3] = 'r';
-    if (flags & 0x10)
-        perms[4] = 'w';
-    if (flags & 0x20)
-        perms[5] = 'x';
-    if (flags & 0x40)
-        perms[6] = 'r';
-    if (flags & 0x80)
-        perms[7] = 'w';
-    if (flags & 0x100)
-        perms[8] = 'x';
+    if(get_rights_read(ib)) perms[1] = 'x';
+    if(get_rights_write(ib)) perms[2] = 'w';
+    if(get_lock_read(ib)) perms[4] = 'x';
+    if(get_lock_write(ib)) perms[5] = 'w';
 
     time_t t_mod = (time_t)(&ib->data)->last_modification_date;
-    struct tm tm;
-    char buf_mod[20];
+    time_t t_crt = (time_t)(&ib->data)->creation_date;
+    time_t t_acc = (time_t)(&ib->data)->last_access_date;
+    struct tm tm, tc, ta;
+    char buf_mod[20], buf_cr[20], buf_ac[20];
 
     localtime_r(&t_mod, &tm);
     strftime(buf_mod, sizeof buf_mod, "%b %d %H:%M", &tm);
 
-    printf("%s %8u %s %s\n", perms, (&ib->data)->size, buf_mod, (&ib->data)->name);
+    localtime_r(&t_crt, &tc);
+    strftime(buf_cr, sizeof buf_cr, "%b %d %H:%M", &tc);
+
+    localtime_r(&t_acc, &ta);
+    strftime(buf_ac, sizeof buf_ac, "%b %d %H:%M", &ta);
+
+    printf("%s / %8uo / %s / %s / %s / %s\n", perms, (&ib->data)->size, buf_cr, buf_ac, buf_mod, (ib->data.name));
 
     return EXIT_SUCCESS;
 }
