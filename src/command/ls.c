@@ -32,7 +32,7 @@ int ls_cmd(struct command *c) {
     int nb_inodes = list_inodes(fd, &inodes, &nb_bitmaps, list, size);
 
     if (nb_inodes == 0) {
-        for(int i = 0; i < size; i++)
+        for (int i = 0; i < size; i++)
             free(list[i]);
         free(list);
         close(fd);
@@ -59,9 +59,9 @@ int ls_cmd(struct command *c) {
     return EXIT_SUCCESS;
 }
 
-int compare_str(const void *a, const void *b){
-    const struct inode_block_with_address *i = *(const struct inode_block_with_address **) a;
-    const struct inode_block_with_address *j = *(const struct inode_block_with_address **) b;
+int compare_str(const void *a, const void *b) {
+    const struct inode_block_with_address *i = *(const struct inode_block_with_address **)a;
+    const struct inode_block_with_address *j = *(const struct inode_block_with_address **)b;
 
     return strcmp(i->inode->data.name, j->inode->data.name);
 }
