@@ -2456,3 +2456,35 @@ void remove_inodes(int fd, char **files, int size) {
     cleanup_super_block(fd, sp);
     close(fd);
 }
+
+int change_rights(int fd, char **list, bool read, bool changed_read, bool write, bool changed_write, int size){
+    pthread_t *thread = NULL;
+    struct super_block *sp = load_super_block(fd, false, 1, &thread);
+    
+    for (int j = 0; j < size; j++) {
+        struct inode_block_with_address *inodewa = get_inode_block(fd, list[j], sp, false, false, false);
+        if (inodewa == NULL) {
+            cleanup_super_block(fd, sp);
+            return EXIT_FAILURE;
+        }
+
+        lock_block_range(fd, false, inodewa->addr, inodewa->inode->data.size);
+
+        int lock_read = get_lock_read(inodewa->inode);
+        int lock_write = get_lock_write(inodewa->inode);
+
+        if (!changed_read)
+            read = get_rights_read(inodewa->inode);
+        if (!changed_write)
+            write = get_rights_write(inodewa->inode);
+
+        uint32_t newFlags = get_flags(read, write, lock_read, lock_write, 1);
+        set_flags_inode_block(inodewa->inode, newFlags);
+
+        unlock_block_range(fd, inodewa->addr, inodewa->inode->data.size);
+        cleanup_inode_block_with_address(fd, inodewa);
+    }
+
+    cleanup_super_block(fd, sp);
+    return EXIT_SUCCESS;
+}

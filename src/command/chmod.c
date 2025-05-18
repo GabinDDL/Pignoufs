@@ -61,34 +61,12 @@ int chmod_cmd(struct command *c) {
         return EXIT_FAILURE;
     }
 
-    for (int j = 0; j < size; j++) {
-        struct inode_block_with_address *inodewa = get_inode_of_container(fd, list[j], false, false, false, false);
-        if (inodewa == NULL) {
-            close(fd);
-            for (int x = 0; x < size; x++)
-                free(list[x]);
-
-            free(list);
-            return EXIT_FAILURE;
-        }
-
-        int lock_read = get_lock_read(inodewa->inode);
-        int lock_write = get_lock_write(inodewa->inode);
-
-        if (!changed_read)
-            read = get_lock_read(inodewa->inode);
-        if (!changed_write)
-            write = get_lock_write(inodewa->inode);
-
-        uint32_t newFlags = get_flags(read, write, lock_read, lock_write, 1);
-        set_flags_inode_block(inodewa->inode, newFlags);
-        cleanup_inode_block_with_address(fd, inodewa);
-    }
+    int res = change_rights(fd, list, read, changed_read, write, changed_write, size);
 
     for (int x = 0; x < size; x++)
         free(list[x]);
 
     free(list);
     close(fd);
-    return EXIT_SUCCESS;
+    return res;
 }

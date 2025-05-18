@@ -136,4 +136,6 @@ ssize_t get_nb_free_byte_of_container(int fd);
  */
 void remove_inodes(int fd, char **files, int size);
 
+int change_rights(int fd, char **list, bool read, bool changed_read, bool write, bool changed_write, int size);
+
 #endif // CONTAINER_H
