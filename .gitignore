@@ -58,4 +58,4 @@ dkms.conf
 .idea
 
 # Project executable
-./pignoufs
+pignoufs
