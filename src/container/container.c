@@ -2488,6 +2488,15 @@ int change_rights(int fd, char **list, bool read, bool changed_read, bool write,
     return EXIT_SUCCESS;
 }
 
+bool contains(char **list, int size, struct inode_block *inode) {
+    for (int i = 0; i < size; i++) {
+        if (is_same_name_file(inode, list[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb_bitmaps, char **list_args, int size) {
     if (out_list == NULL || nb_bitmaps == NULL)
         return -1;
@@ -2536,14 +2545,14 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
             return 0;
         }
 
-        if (!is_existing_file(inode) || (size > 0 && list_args && !contains(list_args, size, inode->data.name))) {
+        if (!is_existing_file(inode) || (size > 0 && list_args && !contains(list_args, size, inode))) {
             cleanup_threads(threads, nb_threads_for_sha1);
             cleanup_inode_block(fd, inode, i, *nb_bitmaps);
             continue;
         }
 
         for (int a = 0; a < size; a++) {
-            if (is_same_name_file(inode, list_args[a]) == 0) {
+            if (is_same_name_file(inode, list_args[a])) {
                 found_args[a] = true;
                 break;
             }

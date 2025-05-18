@@ -8,7 +8,6 @@
 #include "../structures/inode_block.h"
 #include "../structures/super_block.h"
 #include "../utils/int_utils.h"
-#include "../utils/string_utils.h"
 
 #include <errno.h>
 #include <fcntl.h>
