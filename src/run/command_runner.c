@@ -22,8 +22,7 @@ int run_command(struct command *command) {
         case Lock:
             return lock_cmd(command);
         case Chmod:
-            perror("TODO chmod command");
-            return EXIT_FAILURE;
+            return chmod_cmd(command);
         case Cat:
             return cat_cmd(command);
         case Input:

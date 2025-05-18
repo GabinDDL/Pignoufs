@@ -4,6 +4,7 @@
 #include "../command/add.h"
 #include "../command/addinput.h"
 #include "../command/cat.h"
+#include "../command/chmod.h"
 #include "../command/command.h"
 #include "../command/cp.h"
 #include "../command/df.h"

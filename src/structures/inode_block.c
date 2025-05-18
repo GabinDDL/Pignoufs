@@ -250,3 +250,23 @@ bool is_same_name_file(struct inode_block *i, const char *name) {
     }
     return strcmp(name, i->data.name) == 0;
 }
+
+bool get_lock_read(struct inode_block *inode) {
+    int read = (inode->data.flags >> (CHAR_BIT - 5)) & 0x03;
+    return (read == 3) || (read == 2);
+}
+
+bool get_lock_write(struct inode_block *inode) {
+    int write = (inode->data.flags >> (CHAR_BIT - 5)) & 0x03;
+    return (write == 3) || (write == 1);
+}
+
+bool get_rights_read(struct inode_block *inode) {
+    int read = (inode->data.flags >> (CHAR_BIT - 3)) & 0x03;
+    return (read == 3) || (read == 2);
+}
+
+bool get_rights_write(struct inode_block *inode) {
+    int write = (inode->data.flags >> (CHAR_BIT - 3)) & 0x03;
+    return (write == 3) || (write == 1);
+}

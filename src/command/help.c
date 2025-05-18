@@ -20,13 +20,13 @@ void print_help() {
         "- \033[1mcp fsname file1 file2\033[0m : makes internal copies, or between the machine's file system "
         "and pignoufs. A pignoufs name will always be preceded by a double slash (/). If no named file exists for the "
         "file to which the information is to be copied, a new file is created. Otherwise, it is overwritten.\n\n");
-    printf("- \033[1mTODO rm fsname file\033[0m : deletes the file named \033[1mfile\033[0m if it exists.\n\n");
+    printf("- \033[1mrm fsname file\033[0m : deletes the file named \033[1mfile\033[0m if it exists.\n\n");
     printf("- \033[1mTODO lock fsname //file (r or w)\033[0m : attempts to lock the file named \033[1m//file\033[0m, "
            "in read and write mode respectively, without doing anything else and without releasing the lock until by "
            "pressing a keyboard key..\n\n");
-    printf("- \033[1mTODO chmod fsname file\033[0m : sets rights to read, \033[1m-r\033[0m removes them, and "
+    printf("- \033[1mchmod fsname file\033[0m : sets rights to read, \033[1m-r\033[0m removes them, and "
            "\033[1m+w\033[0m \033[1m-w\033[0m for writing.\n\n");
-    printf("- \033[1mTODO cat fsname //file\033[0m : displays the file named \033[1m//file\033[0m on standard "
+    printf("- \033[1mcat fsname //file\033[0m : displays the file named \033[1m//file\033[0m on standard "
            "output.\n\n");
     printf("- \033[1minput fsname //file\033[0m : reads the standard input and writes it to the file named "
            "\033[1m//file\033[0m, overwriting it if necessary.\n\n");

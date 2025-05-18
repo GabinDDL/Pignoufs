@@ -144,4 +144,24 @@ bool is_same_name_file(struct inode_block *i, const char *name);
  */
 bool is_system_name_file(const char *name);
 
+/**
+ * Retourne si le verrou est en écriture de verrou
+ */
+bool get_lock_read(struct inode_block *inode);
+
+/**
+ * Retourne si le verrou est en écriture de verrou
+ */
+bool get_lock_write(struct inode_block *inode);
+
+/**
+ * Retourne si presence de droit en écriture
+ */
+bool get_rights_read(struct inode_block *inode);
+
+/**
+ * Retourne si presence de droit en lecture
+ */
+bool get_rights_write(struct inode_block *inode);
+
 #endif // INODE_BLOC_H
