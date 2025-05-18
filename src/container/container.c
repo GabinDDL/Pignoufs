@@ -789,30 +789,16 @@ cleanup:
  * Désalloue le block d'inode à l'addresse addr si il est valide dans les bitmaps en diminuant le nombre de fichiers
  * alloués en donnant le nom du fichier et le superblock du conteneur
  */
-int deallocate_inode_block(int fd, const char *name, struct super_block *sp) {
-    int res = EXIT_FAILURE;
-    struct inode_block_with_address *inodewa = get_inode_block(fd, name, sp, false, true);
-
-    if (inodewa == NULL || !is_existing_file(inodewa->inode) ||
-        strcmp(inodewa->inode->data.name, name) != 0) { // Le fichier n'existe pas ou a été modifié entre temps
-        perror("Cannot deallocate non existing file");
-        goto cleanup;
-    }
-
+int deallocate_inode_block(int fd, struct inode_block_with_address *inodewa, struct super_block *sp) {
     size_t nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
     size_t nb_inodes = sp->data.nb_i;
     if (deallocate_allocated_inode(fd, inodewa, nb_bitmaps, nb_inodes) == EXIT_FAILURE) { // On désalloue l'inode
-        goto cleanup;
+        return EXIT_FAILURE;
     }
     sp->data.nb_f--; // On a un fichier en moins
     get_hash_of(&sp->data, EFFECTIVE_BLOCK_SIZE, sp->info.hash);
-    res = EXIT_SUCCESS;
 
-cleanup:
-    if (inodewa != NULL) {
-        cleanup_inode_block_with_address(fd, inodewa);
-    }
-    return res;
+    return EXIT_SUCCESS;
 }
 
 /**
@@ -1706,7 +1692,7 @@ struct inode_block_with_address *get_inode_of_container(int fd, const char *name
     }
     size_t nb_threads_for_sha1 = 1;
     pthread_t *threads = NULL;
-    struct super_block *sp = load_super_block(fd, false, nb_threads_for_sha1, &threads); // On load le superblock
+    struct super_block *sp = load_super_block(fd, !can_create, nb_threads_for_sha1, &threads); // On load le superblock
     if (sp == NULL) {
         return NULL;
     }
@@ -2427,4 +2413,38 @@ ssize_t get_nb_free_byte_of_container(int fd) {
         cleanup_inode_block(fd, inode, i, nb_bitmaps);
     }
     return nb_free_byte_of_inodes + EFFECTIVE_BLOCK_SIZE * sp->data.nb_l;
+}
+
+void remove_inodes(int fd, char **files, int size) {
+    pthread_t *threads;
+    struct super_block *sp = load_super_block(fd, false, 1, &threads);
+
+    cleanup_threads(threads, 1);
+
+    if (sp == NULL)
+        return;
+
+    for (int i = 0; i < size; i++) {
+        struct inode_block_with_address *inodewa = get_inode_block(fd, files[i], sp, false, true);
+
+        if (inodewa == NULL || !is_existing_file(inodewa->inode) || !is_same_name_file(inodewa->inode, files[i])) {
+            fprintf(stderr, "File %s does not exist !\n", files[i]);
+            if (inodewa != NULL)
+                cleanup_inode_block_with_address(fd, inodewa);
+            continue;
+        }
+
+        size_t size = compute_nb_block_data_with_size(inodewa->inode->data.size);
+
+        remove_nb_block_data_of_file(fd, inodewa->inode, size);
+
+        if (deallocate_inode_block(fd, inodewa, sp) == EXIT_FAILURE) {
+            fprintf(stderr, "Failure when removing %s !\n", files[i]);
+        }
+
+        cleanup_inode_block_with_address(fd, inodewa);
+    }
+
+    cleanup_super_block(fd, sp);
+    close(fd);
 }

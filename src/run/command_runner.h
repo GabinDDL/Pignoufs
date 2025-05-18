@@ -12,6 +12,7 @@
 #include "../command/lock.h"
 #include "../command/mkfs.h"
 #include "../command/mount.h"
+#include "../command/rm.h"
 #include "../command/unmount.h"
 
 /**
