@@ -2509,7 +2509,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
     int nb_inodes = sp->data.nb_i;
     int correct_size = (size > 0) ? size : nb_inodes;
 
-    bool *found_args = calloc(correct_size, sizeof(bool));
+    bool *found_args = malloc(correct_size * sizeof(bool));
     struct inode_block_with_address **list= malloc(correct_size * sizeof(*list));
 
     if (list == NULL || found_args == NULL) {
@@ -2595,10 +2595,11 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
             free(list[j]);
         }
         free(list);
+        free(found_args);
         *out_list = NULL;
         return -1;
     }
-    
+
     free(found_args);
     *out_list = list;
     return count;
