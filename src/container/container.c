@@ -2435,8 +2435,7 @@ void remove_inodes(int fd, char **files, int size) {
         return;
 
     for (int i = 0; i < size; i++) {
-        struct inode_block_with_address *inodewa =
-            get_inode_block(fd, files[i], sp, true, true);
+        struct inode_block_with_address *inodewa = get_inode_block(fd, files[i], sp, true, true);
 
         if (inodewa == NULL || !is_existing_file(inodewa->inode) || is_same_name_file(inodewa->inode, files[i]) != 0) {
             printf("File %s does not exist !\n", files[i]);
