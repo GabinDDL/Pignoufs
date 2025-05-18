@@ -8,19 +8,19 @@ void print_help() {
     printf("- \033[1mmkfs fsname nb_i nb_a\033[0m : creates a new file system, stored in the container (regular "
            "file) "
            "fsname with nb i inodes (all empty) and nb a allocatable blocks (also all empty).\n\n");
-    printf(
-    "- \033[1mls fsname\033[0m [\033[1m-l\033[0m] [\033[1m-t\033[0m] : Display the names of all files stored in the filesystem \033[1mfsname\033[0m.\n\n"
-    "  \033[1mls fsname -l\033[0m\n"
-    "      Display detailed information for each file, in order:\n"
-    "        - rights (read/write),\n"
-    "        - locks (read/write),\n"
-    "        - size,\n"
-    "        - creation date,\n"
-    "        - last access date,\n"
-    "        - last modification date,\n"
-    "        - name.\n\n"
-    "  \033[1mls fsname -t\033[0m\n"
-    "      Sort the output by last modification date.\n\n");
+    printf("- \033[1mls fsname\033[0m [\033[1m-l\033[0m] [\033[1m-t\033[0m] : Display the names of all files stored in "
+           "the filesystem \033[1mfsname\033[0m.\n\n"
+           "  \033[1mls fsname -l\033[0m\n"
+           "      Display detailed information for each file, in order:\n"
+           "        - rights (read/write),\n"
+           "        - locks (read/write),\n"
+           "        - size,\n"
+           "        - creation date,\n"
+           "        - last access date,\n"
+           "        - last modification date,\n"
+           "        - name.\n\n"
+           "  \033[1mls fsname -t\033[0m\n"
+           "      Sort the output by last modification date.\n\n");
 
     printf(
         "- \033[1mdf fsname\033[0m : displays the number of free 4kio blocks if no argument given, container size if "

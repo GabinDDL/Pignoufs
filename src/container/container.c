@@ -2510,7 +2510,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
     int correct_size = (size > 0) ? size : nb_inodes;
 
     bool *found_args = calloc(correct_size, sizeof(*found_args));
-    struct inode_block_with_address **list= malloc(correct_size * sizeof(*list));
+    struct inode_block_with_address **list = malloc(correct_size * sizeof(*list));
 
     if (list == NULL || found_args == NULL) {
         perror("Error while allocating the inode list or found_args!\n");
@@ -2539,7 +2539,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
             continue;
         }
 
-        if(size > 0){
+        if (size > 0) {
             for (int a = 0; a < size; a++) {
                 if (is_same_name_file(inode, list_args[a])) {
                     found_args[a] = true;
@@ -2574,9 +2574,9 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
         }
     }
 
-
     if (count == 0 || error) {
-        for (int j = 0; j < count; j++) free(list[j]);
+        for (int j = 0; j < count; j++)
+            free(list[j]);
         free(list);
         free(found_args);
         *out_list = NULL;

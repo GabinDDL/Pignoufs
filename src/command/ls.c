@@ -79,10 +79,14 @@ int print_inode(struct inode_block_with_address *i, bool option_l) {
 
     char perms[10] = "-------";
 
-    if(get_rights_read(ib)) perms[1] = 'x';
-    if(get_rights_write(ib)) perms[2] = 'w';
-    if(get_lock_read(ib)) perms[4] = 'x';
-    if(get_lock_write(ib)) perms[5] = 'w';
+    if (get_rights_read(ib))
+        perms[1] = 'x';
+    if (get_rights_write(ib))
+        perms[2] = 'w';
+    if (get_lock_read(ib))
+        perms[4] = 'x';
+    if (get_lock_write(ib))
+        perms[5] = 'w';
 
     time_t t_mod = (time_t)(&ib->data)->last_modification_date;
     time_t t_crt = (time_t)(&ib->data)->creation_date;
