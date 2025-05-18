@@ -18,7 +18,7 @@ int chmod_cmd(struct command *c) {
     bool write = false;
     bool changed_write = false;
 
-    char **list = malloc((c->nb_args) * sizeof(char));
+    char **list = malloc((c->nb_args) * sizeof(char *));
     int size = 0;
     for (int i = 0; i < c->nb_args; i++) {
         if (strcmp(c->args[i], "+r") == 0) {
@@ -32,6 +32,10 @@ int chmod_cmd(struct command *c) {
         } else if (strcmp(c->args[i], "-w") == 0) {
             changed_write = true;
         } else if (!is_system_name_file(c->args[i])) { // Si le fichier n'est pas du système
+            for (int x = 0; x < size; x++)
+                free(list[x]);
+
+            free(list);
             fprintf(stderr, "We can only change data of a system file.\n");
             return EXIT_FAILURE;
         } else {
@@ -42,6 +46,7 @@ int chmod_cmd(struct command *c) {
 
     if (size == 0) {
         fprintf(stderr, "No file specified to change rights.\n");
+        free(list);
         return EXIT_FAILURE;
     }
 
@@ -49,6 +54,10 @@ int chmod_cmd(struct command *c) {
     int fd = open_container_to_read_write(c->container_path);
     if (fd < 0) {
         close(fd);
+        for (int x = 0; x < size; x++)
+            free(list[x]);
+
+        free(list);
         return EXIT_FAILURE;
     }
 
@@ -56,6 +65,10 @@ int chmod_cmd(struct command *c) {
         struct inode_block_with_address *inodewa = get_inode_of_container(fd, list[j], false, false, false);
         if (inodewa == NULL) {
             close(fd);
+            for (int x = 0; x < size; x++)
+                free(list[x]);
+
+            free(list);
             return EXIT_FAILURE;
         }
 
