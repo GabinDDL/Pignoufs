@@ -645,9 +645,11 @@ void cleanup_inode_block_with_address(int fd, struct inode_block_with_address *i
         lock_block_range(fd, false, inodewa->addr, 1); // On lock en écriture pour le changement de flag
         if (inodewa->is_read) {
             signal_read(inodewa->inode);
+            inodewa->inode->data.last_access_date = time(NULL);
             change_lock_to_read(inodewa->inode, false);
         } else {
             signal_write(inodewa->inode);
+            inodewa->inode->data.last_modification_date = time(NULL);
             change_lock_to_write(inodewa->inode, false);
         }
         unlock_block_range(fd, inodewa->addr, 1); // On unlock après le changement de flag
