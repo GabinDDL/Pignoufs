@@ -2487,3 +2487,103 @@ int change_rights(int fd, char **list, bool read, bool changed_read, bool write,
     cleanup_super_block(fd, sp);
     return EXIT_SUCCESS;
 }
+
+bool contains(char **list, int size, struct inode_block *inode) {
+    for (int i = 0; i < size; i++) {
+        if (is_same_name_file(inode, list[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb_bitmaps, char **list_args, int size) {
+    if (out_list == NULL || nb_bitmaps == NULL)
+        return -1;
+
+    struct super_block *sp = get_super_block_to_read(fd);
+    if (sp == NULL)
+        return -1;
+
+    *nb_bitmaps = get_nb_bitmaps(sp->data.nb_b);
+    int nb_inodes = sp->data.nb_i;
+    int correct_size = (size > 0) ? size : nb_inodes;
+
+    bool *found_args = calloc(correct_size, sizeof(*found_args));
+    struct inode_block_with_address **list = malloc(correct_size * sizeof(*list));
+
+    if (list == NULL || found_args == NULL) {
+        perror("Error while allocating the inode list or found_args!\n");
+        free(list);
+        free(found_args);
+        return -1;
+    }
+
+    pthread_t *threads = NULL;
+    size_t nb_threads_for_sha1 = 1;
+    int count = 0;
+    bool error = false;
+
+    for (int32_t i = 0; i < nb_inodes; i++) {
+        int addr = 1 + *nb_bitmaps + i;
+
+        struct inode_block *inode = load_inode_block(fd, i, true, *nb_bitmaps, nb_threads_for_sha1, &threads);
+        if (inode == NULL) {
+            cleanup_threads(threads, nb_threads_for_sha1);
+            error = true;
+            break;
+        }
+
+        if (!is_existing_file(inode) || (size > 0 && list_args && !contains(list_args, size, inode))) {
+            cleanup_threads(threads, nb_threads_for_sha1);
+            continue;
+        }
+
+        if (size > 0) {
+            for (int a = 0; a < size; a++) {
+                if (is_same_name_file(inode, list_args[a])) {
+                    found_args[a] = true;
+                    break;
+                }
+            }
+        }
+
+        struct inode_block_with_address *entry = malloc(sizeof(*entry));
+        if (entry == NULL) {
+            perror("Error malloc inode_block_with_address");
+            cleanup_threads(threads, nb_threads_for_sha1);
+            error = true;
+            break;
+        }
+
+        entry->addr = addr;
+        entry->inode = inode;
+        entry->is_read = true;
+        entry->is_block_locked = true;
+        entry->is_file_locked = false;
+        list[count++] = entry;
+
+        lock_block_range(fd, true, entry->addr, 1);
+        cleanup_threads(threads, nb_threads_for_sha1);
+    }
+
+    for (int i = 0; i < size; i++) {
+        if (!found_args[i]) {
+            fprintf(stderr, "File '%s' not found.\n", list_args[i]);
+            error = true;
+        }
+    }
+
+    if (count == 0 || error) {
+        for (int j = 0; j < count; j++)
+            free(list[j]);
+        free(list);
+        free(found_args);
+        *out_list = NULL;
+        return -1;
+    }
+
+    free(found_args);
+    *out_list = list;
+    return count;
+}
