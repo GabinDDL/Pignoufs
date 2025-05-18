@@ -9,8 +9,8 @@ struct block_data {
 };
 
 struct block {
-    struct block_info info;
     struct block_data data;
+    struct block_info info;
 };
 
 /**

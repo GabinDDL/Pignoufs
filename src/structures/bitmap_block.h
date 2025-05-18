@@ -9,8 +9,8 @@ struct bitmap_bloc_data {
 };
 
 struct bitmap_block {
-    struct block_info info;
     struct bitmap_bloc_data data;
+    struct block_info info;
 };
 
 /**
