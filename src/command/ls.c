@@ -31,7 +31,7 @@ int ls_cmd(struct command *c) {
     struct inode_block_with_address **inodes = NULL;
     int nb_inodes = list_inodes(fd, &inodes, &nb_bitmaps, list, size);
 
-    if (nb_inodes == 0) {
+    if (nb_inodes == -1) {
         for (int i = 0; i < size; i++)
             free(list[i]);
         free(list);

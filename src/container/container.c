@@ -2490,11 +2490,11 @@ int change_rights(int fd, char **list, bool read, bool changed_read, bool write,
 
 int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb_bitmaps, char **list_args, int size) {
     if (out_list == NULL || nb_bitmaps == NULL)
-        return 0;
+        return -1;
 
     struct super_block *sp = get_super_block_to_read(fd);
     if (sp == NULL)
-        return 0;
+        return -1;
 
     *nb_bitmaps = get_nb_bitmaps(sp->data.nb_b);
     struct inode_block_with_address **list;
@@ -2517,7 +2517,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
         perror("Error while allocating the inode list or found_args!\n");
         free(list);
         free(found_args);
-        return 0;
+        return -1;
     }
 
     for (int32_t i = 0; i < nb_inodes; i++) {
@@ -2560,7 +2560,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
             }
             free(list);
             free(found_args);
-            return 0;
+            return -1;
         }
 
         entry->addr = addr;
@@ -2570,6 +2570,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
         entry->is_file_locked = false;
         list[count++] = entry;
 
+        lock_block_range(fd, true, entry->addr, 1);
         cleanup_threads(threads, nb_threads_for_sha1);
     }
 
@@ -2590,7 +2591,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
         }
         free(list);
         *out_list = NULL;
-        return 0;
+        return -1;
     }
 
     *out_list = list;
