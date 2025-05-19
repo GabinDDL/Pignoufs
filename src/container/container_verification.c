@@ -198,4 +198,3 @@ int verify_container(int fd) {
     cleanup_super_block(fd, sp);
     return res;
 }
-

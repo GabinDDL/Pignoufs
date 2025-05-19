@@ -76,4 +76,3 @@ pthread_t *update_sha1_for_a_bloc_range(struct block *blcks, size_t nb_blocks, s
     }
     return threads;
 }
-

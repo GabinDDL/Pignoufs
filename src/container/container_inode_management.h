@@ -1,8 +1,8 @@
 #ifndef CONTAINER_INODE_MANAGEMENT_H
 #define CONTAINER_INODE_MANAGEMENT_H
 
-#include "container_load.h"
 #include "container_allocation.h"
+#include "container_load.h"
 
 /**
  * Renvoie l'inode de nom name, la crée si elle n'existe pas déjà et si can_create, en la verrouillant en fonction
@@ -17,7 +17,6 @@ struct inode_block_with_address *get_inode_of_container(int fd, const char *name
  * Renvoie le nombre d'inodes alloués en plus d'initialiser leur liste
  */
 int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb_bitmaps, char **list_args, int size);
-
 
 /**
  * Supression des inodes donnés en argument

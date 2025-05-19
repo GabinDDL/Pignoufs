@@ -1,8 +1,8 @@
 #ifndef CONTAINER_LOAD_H
 #define CONTAINER_LOAD_H
 
-#include "../structures/bitmap_block.h"
 #include "../structures/allocatable_block.h"
+#include "../structures/bitmap_block.h"
 #include "../structures/inode_block.h"
 #include "../structures/super_block.h"
 #include "container_lock.h"
@@ -102,6 +102,5 @@ struct block *load_nb_first_blocks(int fd, unsigned nb_blocks);
  * Cleanup les nb premiers blocs du conteneur chargés
  */
 void cleanup_nb_first_blocks(int fd, struct block *blocks, unsigned nb_blocks);
-
 
 #endif // CONTAINER_LOAD_H

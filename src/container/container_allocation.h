@@ -1,8 +1,8 @@
 #ifndef CONTAINER_ALLOCATION_H
 #define CONTAINER_ALLOCATION_H
 
-#include "container_load.h"
 #include "../structures/allocatable_block.h"
+#include "container_load.h"
 
 /**
  * Alloue une liste de blocs allouables de taille size et renvoie les adresses
@@ -25,6 +25,5 @@ int allocate_inode_block(int fd, const char *name, struct super_block *sp);
  * alloués en donnant le nom du fichier et le superblock du conteneur
  */
 int deallocate_inode_block(int fd, struct inode_block_with_address *inodewa, struct super_block *sp);
-
 
 #endif // CONTAINER_ALLOCATION_H

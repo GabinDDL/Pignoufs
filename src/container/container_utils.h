@@ -52,5 +52,4 @@ void cleanup_threads(pthread_t *threads, unsigned nb);
  */
 int get_prot_for_read_write(bool to_read);
 
-
 #endif // CONTAINER_UTILS_H

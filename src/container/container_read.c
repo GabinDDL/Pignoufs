@@ -62,4 +62,3 @@ ssize_t get_nb_free_byte_of_container(int fd) {
     }
     return nb_free_byte_of_inodes + EFFECTIVE_BLOCK_SIZE * sp->data.nb_l;
 }
-
