@@ -1,6 +1,11 @@
 #include "mkfs.h"
 
-int mkfs_cmd(struct command *command) {
+#include "../container/container_initialization.h"
+#include "../utils/int_utils.h"
+
+#include <stdio.h>
+
+int mkfs_cmd(const struct command *command) {
     if (command->command_type != Mkfs) {
         perror("Mkfs run the wrong command");
         return EXIT_FAILURE;

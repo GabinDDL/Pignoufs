@@ -1,16 +1,9 @@
 #ifndef INODE_BLOCK_H
 #define INODE_BLOCK_H
 
-#include "../utils/hash.h"
-#include "../utils/int_utils.h"
 #include "block_info.h"
 
-#include <limits.h>
 #include <stdbool.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
 
 #define INODE_NAME_LEN 256
 #define INODE_NB_ADDRESS 900
@@ -122,22 +115,22 @@ void change_lock_to_write(struct inode_block *i, bool to_lock);
 /**
  * Retourne true si le fichier est un fichier existant
  */
-bool is_existing_file(struct inode_block *i);
+bool is_existing_file(const struct inode_block *i);
 
 /**
  * Retourne true si le fichier possède des droits de lecture
  */
-bool have_right_to_read(struct inode_block *i);
+bool have_right_to_read(const struct inode_block *i);
 
 /**
  * Retourne true si le fichier possède des droits d'écriture
  */
-bool have_right_to_write(struct inode_block *i);
+bool have_right_to_write(const struct inode_block *i);
 
 /**
  * Retourne true si le fichier correspond au nom donné
  */
-bool is_same_name_file(struct inode_block *i, const char *name);
+bool is_same_name_file(const struct inode_block *i, const char *name);
 
 /**
  * Retourne true si c'est un nom de fichier du système
@@ -147,21 +140,21 @@ bool is_system_name_file(const char *name);
 /**
  * Retourne si le verrou est en écriture de verrou
  */
-bool get_lock_read(struct inode_block *inode);
+bool get_lock_read(const struct inode_block *inode);
 
 /**
  * Retourne si le verrou est en écriture de verrou
  */
-bool get_lock_write(struct inode_block *inode);
+bool get_lock_write(const struct inode_block *inode);
 
 /**
  * Retourne si presence de droit en écriture
  */
-bool get_rights_read(struct inode_block *inode);
+bool get_rights_read(const struct inode_block *inode);
 
 /**
  * Retourne si presence de droit en lecture
  */
-bool get_rights_write(struct inode_block *inode);
+bool get_rights_write(const struct inode_block *inode);
 
 #endif // INODE_BLOC_H

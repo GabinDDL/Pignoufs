@@ -1,6 +1,14 @@
 #include "chmod.h"
 
-int chmod_cmd(struct command *c) {
+#include "../container/container_inode_management.h"
+#include "../container/container_utils.h"
+#include "../structures/inode_block.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int chmod_cmd(const struct command *c) {
     /* On vérifie la nature de la commande */
     if (c->command_type != Chmod) {
         perror("Chmod run the wrong command");

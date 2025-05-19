@@ -1,5 +1,8 @@
 #include "int_utils.h"
 
+#include <ctype.h>
+#include <stdio.h>
+
 bool is_numeric(const char *str) {
     while (isspace(*str)) {
         str++;

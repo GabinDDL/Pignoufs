@@ -1,9 +1,22 @@
 #include "container_write.h"
 
+#include "../utils/hash.h"
+#include "../utils/int_utils.h"
+#include "container_block_management.h"
+#include "container_load.h"
+#include "container_utils.h"
+
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 /**
  * Donne la taille de fichier du descripteur
  */
-size_t get_file_size(int fd) {
+static size_t get_file_size(int fd) {
     struct stat st;
     if (fstat(fd, &st) == -1) {
         perror("fstat");
@@ -15,7 +28,7 @@ size_t get_file_size(int fd) {
 /**
  * Lock le fichier en entier en fonction du type de lock
  */
-int lock_whole_file(int fd, short lock_type) {
+static int lock_whole_file(int fd, short lock_type) {
     size_t size = get_file_size(fd);
     if (size == -1)
         return -1;
@@ -32,7 +45,7 @@ int lock_whole_file(int fd, short lock_type) {
 /**
  * Unlock le fichier en entier
  */
-int unlock_whole_file(int fd) {
+static int unlock_whole_file(int fd) {
     struct flock fl = {.l_type = F_UNLCK, .l_whence = SEEK_SET, .l_start = 0, .l_len = 0};
     return fcntl(fd, F_SETLK, &fl);
 }
@@ -40,7 +53,7 @@ int unlock_whole_file(int fd) {
 /**
  * Met le fichier à la taille donnée en terme de bloc
  */
-int set_new_size_for_file(int fd, struct inode_block *inode, size_t block_needed) {
+static int set_new_size_for_file(int fd, struct inode_block *inode, size_t block_needed) {
     size_t already_having_block = compute_nb_block_data_with_size(inode->data.size);
     if (block_needed > already_having_block) {
         return add_nb_block_data_to_file(fd, inode, block_needed - already_having_block);
@@ -53,7 +66,7 @@ int set_new_size_for_file(int fd, struct inode_block *inode, size_t block_needed
 /**
  * Prepare l'inode a être écrit dedans en changeant sa taille, en donnant les adresses de tout le blocs à adresses
  */
-int prepare_inode_for_write(int fd, struct inode_block *inode, ssize_t file_size, int **addresses) {
+static int prepare_inode_for_write(int fd, struct inode_block *inode, ssize_t file_size, int **addresses) {
     size_t blocks_needed = compute_nb_block_data_with_size(file_size); // On calcule le nombre de blocs nécessaire
 
     if (set_new_size_for_file(fd, inode, blocks_needed) != EXIT_SUCCESS) { // On set la nouvelle taille de fichier
@@ -70,7 +83,8 @@ int prepare_inode_for_write(int fd, struct inode_block *inode, ssize_t file_size
 /**
  * Ecrit les données du map du file dans les blocs de données aux adresses données
  */
-int write_blocks_from_file_map(int fd, const char *map, ssize_t file_size, int *addresses, size_t blocks_needed) {
+static int write_blocks_from_file_map(int fd, const char *map, ssize_t file_size, int *addresses,
+                                      size_t blocks_needed) {
     size_t byte_to_write = file_size; // Nombre des octets à écrire
 
     for (unsigned i = 0; i < blocks_needed; i++) { // Pour tout les blocs à écrire
@@ -164,7 +178,7 @@ cleanup:
  * Prépare le fichier pour l'écriture de l'inode dans celui-ci, en mettant le descripteur dans fd_fic
  * et la projection dans map
  */
-int prepare_file_for_inode_write(const char *fic, size_t file_size, int *fd_fic, char **map) {
+static int prepare_file_for_inode_write(const char *fic, size_t file_size, int *fd_fic, char **map) {
     *fd_fic =
         open(fic, O_RDWR | O_CREAT, 0644); // On l'ouvre pour le projeté et écrire dedans, et en le créant si il le faut
     if (*fd_fic < 0) {
@@ -197,7 +211,8 @@ int prepare_file_for_inode_write(const char *fic, size_t file_size, int *fd_fic,
 /**
  * Ecrit les données aux adresses données dans le fichier projeté
  */
-int write_inode_blocks_to_file_map(int fd, struct inode_block *inode, char *map, int *addresses, size_t nb_blocks) {
+static int write_inode_blocks_to_file_map(int fd, struct inode_block *inode, char *map, int *addresses,
+                                          size_t nb_blocks) {
     size_t byte_to_write = inode->data.size; // Le nombre d'octets à écrire
 
     for (unsigned i = 0; i < nb_blocks; i++) { // Pour tout les blocs à lire
@@ -266,7 +281,7 @@ int write_data_inode_into_file(int fd, const char *fic, struct inode_block *inod
 /**
  * Ecrit les données des blocs de données aux adresses données en argument dans celles données aussi en arguments
  */
-int write_inode_blocks_into_inode(int fd, int *to_read, int *to_write, size_t size, size_t nb_blocks) {
+static int write_inode_blocks_into_inode(int fd, int *to_read, int *to_write, size_t size, size_t nb_blocks) {
 
     size_t byte_to_write = size; // Nombre des octets à écrire
 
@@ -345,8 +360,8 @@ int write_data_inode_into_inode(int fd, struct inode_block *to_read, struct inod
 /**
  * Prepare le dernier bloc de donnée du fichier en l'ajoutant dans l'adresse donnée
  */
-int prepare_last_block_for_add(int fd, struct inode_block *inode, struct data_block **data_block, int *addr,
-                               size_t nb_threads_for_sha1, pthread_t **threads) {
+static int prepare_last_block_for_add(int fd, struct inode_block *inode, struct data_block **data_block, int *addr,
+                                      size_t nb_threads_for_sha1, pthread_t **threads) {
     int *last_addr = get_nb_last_data_blocks_addresses_of_file(fd, inode, 1);
     if (last_addr == NULL) {
         return EXIT_FAILURE;
@@ -364,8 +379,8 @@ int prepare_last_block_for_add(int fd, struct inode_block *inode, struct data_bl
 /**
  * Reload le datablock avec la nouvelle taille donnée et en donnant la dernière adresse du bloc
  */
-int reload_data_block_for_add(int fd, struct inode_block *inode, struct data_block **data_block, int *addr,
-                              size_t written_size, size_t nb_threads_for_sha1, pthread_t **threads) {
+static int reload_data_block_for_add(int fd, struct inode_block *inode, struct data_block **data_block, int *addr,
+                                     size_t written_size, size_t nb_threads_for_sha1, pthread_t **threads) {
     if (*data_block != NULL) {                                   // Si existait
         cleanup_block(fd, (struct block *)(*data_block), *addr); // On cleanup le bloc
     }
@@ -448,8 +463,8 @@ int write_input_into_inode(int fd, struct inode_block *inode, bool overwrite) {
 /**
  * Prepare l'inode a être écrite par ajout en changeant sa taille, en donnant les adresses des dernier blocs ajouté
  */
-int prepare_inode_for_add(int fd, struct inode_block *inode, ssize_t file_size, int **addresses,
-                          size_t *nb_blocks_to_write) {
+static int prepare_inode_for_add(int fd, struct inode_block *inode, ssize_t file_size, int **addresses,
+                                 size_t *nb_blocks_to_write) {
     size_t nb_blocks = compute_nb_block_data_with_size(inode->data.size);
     size_t blocks_needed =
         compute_nb_block_data_with_size(inode->data.size + file_size); // On calcule le nombre de blocs nécessaire
@@ -473,8 +488,8 @@ int prepare_inode_for_add(int fd, struct inode_block *inode, ssize_t file_size, 
 /**
  * Ajoute les données du map du file dans les blocs de données aux adresses données
  */
-int add_blocks_from_file_map(int fd, const char *map, ssize_t file_size, size_t inode_size, int *addresses,
-                             size_t blocks_to_write) {
+static int add_blocks_from_file_map(int fd, const char *map, ssize_t file_size, size_t inode_size, int *addresses,
+                                    size_t blocks_to_write) {
     size_t byte_to_write = file_size; // Nombre des octets à écrire
 
     for (unsigned i = 0; i < blocks_to_write; i++) { // Pour tout les blocs à écrire

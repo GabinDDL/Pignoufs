@@ -1,5 +1,14 @@
 #include "inode_block.h"
 
+#include "../utils/hash.h"
+#include "../utils/int_utils.h"
+
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
 struct inode_block *get_init_free_inode_block() {
     /* Mise en place de la première partie de la structure : block_info */
     size_t block_size = get_block_size();
@@ -220,19 +229,19 @@ void change_lock_to_write(struct inode_block *i, bool to_lock) {
     get_hash_of(&i->data, EFFECTIVE_BLOCK_SIZE, i->info.hash);
 }
 
-bool is_existing_file(struct inode_block *i) {
+bool is_existing_file(const struct inode_block *i) {
     return (1U << (CHAR_BIT - 1) & (i->data.flags)) > 0;
 }
 
-bool have_right_to_read(struct inode_block *i) {
+bool have_right_to_read(const struct inode_block *i) {
     return ((1U << (CHAR_BIT - 2)) & (i->data.flags)) > 0;
 }
 
-bool have_right_to_write(struct inode_block *i) {
+bool have_right_to_write(const struct inode_block *i) {
     return ((1U << (CHAR_BIT - 3)) & (i->data.flags)) > 0;
 }
 
-bool is_same_name_file(struct inode_block *i, const char *name) {
+bool is_same_name_file(const struct inode_block *i, const char *name) {
     unsigned tmp = 0;
     for (unsigned i = 0; i < MIN(strlen(name), 2); i++) {
         if (*name != '/') {
@@ -247,22 +256,22 @@ bool is_same_name_file(struct inode_block *i, const char *name) {
     return strcmp(name, i->data.name) == 0;
 }
 
-bool get_lock_read(struct inode_block *inode) {
+bool get_lock_read(const struct inode_block *inode) {
     int read = (inode->data.flags >> (CHAR_BIT - 5)) & 0x03;
     return (read == 3) || (read == 2);
 }
 
-bool get_lock_write(struct inode_block *inode) {
+bool get_lock_write(const struct inode_block *inode) {
     int write = (inode->data.flags >> (CHAR_BIT - 5)) & 0x03;
     return (write == 3) || (write == 1);
 }
 
-bool get_rights_read(struct inode_block *inode) {
+bool get_rights_read(const struct inode_block *inode) {
     int read = (inode->data.flags >> (CHAR_BIT - 3)) & 0x03;
     return (read == 3) || (read == 2);
 }
 
-bool get_rights_write(struct inode_block *inode) {
+bool get_rights_write(const struct inode_block *inode) {
     int write = (inode->data.flags >> (CHAR_BIT - 3)) & 0x03;
     return (write == 3) || (write == 1);
 }

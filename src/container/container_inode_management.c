@@ -1,13 +1,18 @@
 #include "container_inode_management.h"
 
+#include "container_allocation.h"
 #include "container_block_management.h"
+#include "container_utils.h"
+
+#include <stdio.h>
+#include <unistd.h>
 
 /**
  * Crée un nouvel inode du conteneur avec un nom, le verrouille en fonction de to_read et cleanup le superblock
  * quand il a finis avec
  */
-struct inode_block_with_address *create_inode_of_container(int fd, const char *name, bool to_read,
-                                                           struct super_block *sp) {
+static struct inode_block_with_address *create_inode_of_container(int fd, const char *name, bool to_read,
+                                                                  struct super_block *sp) {
     pthread_t *threads = NULL;
     size_t nb_threads_for_sha1 = 1;
 
@@ -154,7 +159,10 @@ int change_rights(int fd, char **list, bool read, bool changed_read, bool write,
     return EXIT_SUCCESS;
 }
 
-bool contains_inode_name(char **list, int size, struct inode_block *inode) {
+/**
+ * Returns true if the list contains the name of inode
+ */
+static bool contains_inode_name(char **list, int size, struct inode_block *inode) {
     for (int i = 0; i < size; i++) {
         if (is_same_name_file(inode, list[i])) {
             return true;

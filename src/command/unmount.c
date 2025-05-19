@@ -1,6 +1,11 @@
 #include "unmount.h"
 
-int unmount_cmd(struct command *command) {
+#include "../container/container_lock.h"
+#include "../container/container_utils.h"
+
+#include <stdio.h>
+
+int unmount_cmd(const struct command *command) {
     if (command->command_type != Unmount) {
         perror("Unmount run the wrong command");
         return EXIT_FAILURE;

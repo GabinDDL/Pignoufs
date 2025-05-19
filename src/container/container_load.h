@@ -3,6 +3,7 @@
 
 #include "../structures/allocatable_block.h"
 #include "../structures/bitmap_block.h"
+#include "../structures/block.h"
 #include "../structures/inode_block.h"
 #include "../structures/super_block.h"
 #include "container_lock.h"

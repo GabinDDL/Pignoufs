@@ -1,5 +1,14 @@
 #include "container_utils.h"
 
+#include "../structures/block_info.h"
+
+#include <fcntl.h>
+#include <limits.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <sys/mman.h>
+
 int32_t get_nb_bitmaps(int32_t nb_blocks) {
     return (nb_blocks + EFFECTIVE_BLOCK_SIZE * CHAR_BIT - 1) / (EFFECTIVE_BLOCK_SIZE * CHAR_BIT);
 }
@@ -20,7 +29,7 @@ int32_t get_nb_blocks(int32_t nb_inodes, int32_t nb_allocatable) {
     return estimate_nbb;
 }
 
-int open_container_to_read(char *path) {
+int open_container_to_read(const char *path) {
     int fd = open(path, O_RDONLY);
     if (fd == -1) {
         perror("Error while opening the container");
@@ -29,7 +38,7 @@ int open_container_to_read(char *path) {
     return fd;
 }
 
-int open_container_to_read_write(char *path) {
+int open_container_to_read_write(const char *path) {
     int fd = open(path, O_RDWR);
     if (fd == -1) {
         perror("Error while opening the container");

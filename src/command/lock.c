@@ -1,12 +1,18 @@
 #include "lock.h"
-#include <stdio.h>
 
-void loop_lock() {
+#include "../container/container_inode_management.h"
+#include "../container/container_utils.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+static void loop_lock() {
     while (getchar() != '\n') {
     }
 }
 
-int lock_cmd(struct command *command) {
+int lock_cmd(const struct command *command) {
     if (command->command_type != Lock) {
         perror("Lock run the wrong command");
         return EXIT_FAILURE;

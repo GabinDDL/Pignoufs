@@ -1,6 +1,25 @@
 #include "command_runner.h"
 
-int run_command(struct command *command) {
+#include "../command/add.h"
+#include "../command/addinput.h"
+#include "../command/cat.h"
+#include "../command/chmod.h"
+#include "../command/command.h"
+#include "../command/cp.h"
+#include "../command/df.h"
+#include "../command/fsck.h"
+#include "../command/help.h"
+#include "../command/input.h"
+#include "../command/lock.h"
+#include "../command/ls.h"
+#include "../command/mkfs.h"
+#include "../command/mount.h"
+#include "../command/rm.h"
+#include "../command/unmount.h"
+
+#include <stdio.h>
+
+int run_command(const struct command *command) {
     if (command == NULL) {
         perror("Cannot run null command");
         return EXIT_FAILURE;

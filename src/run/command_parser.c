@@ -1,10 +1,14 @@
 #include "command_parser.h"
+
+#include "../utils/int_utils.h"
+
 #include <stdio.h>
+#include <string.h>
 
 /**
  * Donne le commande associée au nom de commande
  */
-COMMAND_TYPE get_command_type(char *command_name) {
+static COMMAND_TYPE get_command_type(const char *command_name) {
     if (strcmp(command_name, "help") == 0) {
         return Help;
     }
@@ -53,21 +57,21 @@ COMMAND_TYPE get_command_type(char *command_name) {
     return Unknown;
 }
 
-struct command *parse_command(int argc, char *argv[]) {
+struct command *parse_command(int argc, const char *argv[]) {
     if (argc <= 1) {
         perror("A command is needed to parse");
         return NULL;
     }
     COMMAND_TYPE ctype = get_command_type(argv[1]); // Parse le nombre commande
 
-    char *container_path;
+    const char *container_path;
     if (argc == 2) { // Si il n'y a pas de conteneur donné
         container_path = NULL;
     } else {
         container_path = argv[2];
     }
 
-    char **args;
+    const char **args;
     if (argc == 3) { // Si il n'y a pas d'argument donné
         args = NULL;
     } else {

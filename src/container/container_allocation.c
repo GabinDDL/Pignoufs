@@ -1,9 +1,18 @@
 #include "container_allocation.h"
 
+#include "../structures/allocatable_block.h"
+#include "../utils/hash.h"
+#include "../utils/int_utils.h"
+#include "container_utils.h"
+
+#include <limits.h>
+#include <stdio.h>
+
 /**
  * Désalloue l'inode de l'adresse donné de la bitmap et l'initialise en tant que fichier
  */
-int deallocate_allocated_inode(int fd, struct inode_block_with_address *inodewa, size_t nb_bitmaps, size_t nb_inodes) {
+static int deallocate_allocated_inode(int fd, struct inode_block_with_address *inodewa, size_t nb_bitmaps,
+                                      size_t nb_inodes) {
     if (inodewa->addr < 0 || inodewa->addr < 1 + nb_bitmaps ||
         inodewa->addr >= 1 + nb_bitmaps + nb_inodes) { // Si l'adresse n'est pas celle d'une inode
         fprintf(stderr, "Given address %d is not a inode address\n", inodewa->addr);
@@ -54,8 +63,8 @@ int deallocate_inode_block(int fd, struct inode_block_with_address *inodewa, str
  * On initialise l'inode l'adresse addr avec comme nom name et comme flags flags, en vérifiant son
  * block et en occupant son index de bitmap
  */
-int initialize_inode(int fd, size_t idx_inode, const char *name, uint32_t flags, unsigned nb_threads_for_sha1,
-                     size_t nb_bitmaps, struct bitmap_block *bitmap, size_t byte_idx, size_t bit_idx) {
+static int initialize_inode(int fd, size_t idx_inode, const char *name, uint32_t flags, unsigned nb_threads_for_sha1,
+                            size_t nb_bitmaps, struct bitmap_block *bitmap, size_t byte_idx, size_t bit_idx) {
     pthread_t *threads = NULL;
     struct inode_block *file =
         load_inode_block(fd, idx_inode, false, nb_bitmaps, nb_threads_for_sha1, &threads); // On load l'inode
@@ -82,7 +91,7 @@ int initialize_inode(int fd, size_t idx_inode, const char *name, uint32_t flags,
  * Alloue un block d'inode dans les bitmaps en augmentant le nombre de fichiers alloués en donnant son nom et le
  * superblock du conteneur
  */
-int allocate_free_inode(int fd, const char *name, size_t nb_bitmaps, size_t nb_inodes) {
+static int allocate_free_inode(int fd, const char *name, size_t nb_bitmaps, size_t nb_inodes) {
     size_t nb_blocks_per_bitmap = get_nb_blocks_per_bitmap(); // Nombre de blocs par bitmap
     size_t num_current_bitmap =
         (1 + nb_bitmaps) / nb_blocks_per_bitmap; // Numéro du bitmap courant et initialisé au premier bitmap à visiter
@@ -162,8 +171,9 @@ int allocate_inode_block(int fd, const char *name, struct super_block *sp) {
 /**
  * Set le bloc allouable en désalloué en le vérifiant en même temps
  */
-int set_deallocated_allocatable_block(int fd, size_t idx, size_t nb_threads_for_sha1, size_t nb_bitmaps,
-                                      size_t nb_inodes, struct bitmap_block *bitmap, size_t byte_num, size_t bit_num) {
+static int set_deallocated_allocatable_block(int fd, size_t idx, size_t nb_threads_for_sha1, size_t nb_bitmaps,
+                                             size_t nb_inodes, struct bitmap_block *bitmap, size_t byte_num,
+                                             size_t bit_num) {
     pthread_t *threads = NULL;
     struct allocatable_block *b =
         load_allocatable_block(fd, idx, false, nb_bitmaps, nb_inodes, nb_threads_for_sha1, &threads);
@@ -177,8 +187,8 @@ int set_deallocated_allocatable_block(int fd, size_t idx, size_t nb_threads_for_
 /**
  * Désalloue le plus possible de blocs de la liste et renvoie le nombre de blocs de nouveau libre
  */
-int deallocate_allocated_allocatable_blocks(int fd, int *block_addrs, size_t size, size_t nb_bitmaps, size_t nb_inodes,
-                                            size_t nb_allocatable) {
+static int deallocate_allocated_allocatable_blocks(int fd, int *block_addrs, size_t size, size_t nb_bitmaps,
+                                                   size_t nb_inodes, size_t nb_allocatable) {
     for (unsigned i = 0; i < size; i++) {
         if (block_addrs[i] < (1 + nb_bitmaps + nb_inodes) ||
             block_addrs[i] >= 1 + nb_bitmaps + nb_inodes + nb_allocatable) {
@@ -269,9 +279,9 @@ cleanup:
  * On initialise le block allouable d'adresse addr avec comme type type_block, en vérifiant son
  * block et en occupant son index de bitmap
  */
-int initialize_allocatable_block(int fd, BLOCK_TYPE type_block, size_t idx_block, unsigned nb_threads_for_sha1,
-                                 size_t nb_bitmaps, size_t nb_inodes, struct bitmap_block *bitmap, size_t byte_idx,
-                                 size_t bit_idx) {
+static int initialize_allocatable_block(int fd, BLOCK_TYPE type_block, size_t idx_block, unsigned nb_threads_for_sha1,
+                                        size_t nb_bitmaps, size_t nb_inodes, struct bitmap_block *bitmap,
+                                        size_t byte_idx, size_t bit_idx) {
     pthread_t *threads = NULL;
     struct allocatable_block *b =
         load_allocatable_block(fd, idx_block, false, nb_bitmaps, nb_inodes, nb_threads_for_sha1, &threads);
@@ -297,8 +307,8 @@ int initialize_allocatable_block(int fd, BLOCK_TYPE type_block, size_t idx_block
 /**
  * Alloue size allocatable blocks de type donnés en arguments qui doivent être des allocatable blocks
  */
-int *allocate_free_allocatable_blocks(int fd, size_t size, BLOCK_TYPE *type_blocks, size_t nb_bitmaps, size_t nb_inodes,
-                                      size_t nb_allocatable) {
+static int *allocate_free_allocatable_blocks(int fd, size_t size, BLOCK_TYPE *type_blocks, size_t nb_bitmaps,
+                                             size_t nb_inodes, size_t nb_allocatable) {
     for (unsigned i = 0; i < size; i++) {
         if (type_blocks[i] != Data && type_blocks[i] != SimpleIndirection && type_blocks[i] != DoubleIndirection) {
             perror("Block types has to be allocatable types");

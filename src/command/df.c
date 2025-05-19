@@ -1,6 +1,14 @@
 #include "df.h"
 
-int df_cmd(struct command *command) {
+#include "../container/container_load.h"
+#include "../container/container_read.h"
+#include "../container/container_utils.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int df_cmd(const struct command *command) {
     if (command->command_type != Df) {
         perror("Df run the wrong command");
         return EXIT_FAILURE;

@@ -1,17 +1,15 @@
 #ifndef CONTAINER_READ_H
 #define CONTAINER_READ_H
 
-#include "container_block_management.h"
+#include <stdlib.h>
+
+#include "../structures/inode_block.h"
+#include "../structures/super_block.h"
 
 /**
  * Affichage de toutes les données de l'inode donnée en argument
  */
-int print_inode_block(int fd, struct inode_block *inode);
-
-/**
- * Cleanup le superblock donné en argument en l'unlockant en même temps
- */
-void cleanup_super_block(int fd, struct super_block *sp);
+int print_inode_block(int fd, const struct inode_block *inode);
 
 /**
  * Donne le nombre d'octets de données libres :

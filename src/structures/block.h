@@ -1,7 +1,6 @@
 #ifndef BLOCK_H
 #define BLOCK_H
 
-#include "../utils/hash.h"
 #include "block_info.h"
 
 struct block_data {
@@ -17,7 +16,7 @@ struct block {
  * Pour un block, vérifie si son hash dans son block_info correspond à celui calculable par ses datas
  * et affiche un message si un bloc est corrompu et renvois EXIT_FAILURE
  */
-int verify_sha1(struct block *blck);
+int verify_sha1(const struct block *blck);
 
 /**
  * Pour un block, update son hash par rapport à ses données

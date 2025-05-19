@@ -1,14 +1,8 @@
 #ifndef CONTAINER_UTILS_H
 #define CONTAINER_UTILS_H
 
-#include <fcntl.h>
-#include <limits.h>
-#include <pthread.h>
 #include <stdbool.h>
-#include <stdint.h>
-#include <sys/mman.h>
-
-#include "../structures/block_info.h"
+#include <stdlib.h>
 
 #define NB_THREAD_CAN_USE 4
 
@@ -16,7 +10,7 @@
  * Arguments de threads qui représente une rangée de blocs
  */
 struct block_range_thread_arg {
-    struct block *blocks;
+    const struct block *blocks;
     size_t start;
     size_t end;
 };
@@ -35,12 +29,12 @@ int32_t get_nb_blocks(int32_t nb_inodes, int32_t nb_allocatable);
 /**
  * Renvoie le descripteur du conteneur ouvert en lecture
  */
-int open_container_to_read(char *path);
+int open_container_to_read(const char *path);
 
 /**
  * Renvoie le descripteur du conteneur ouvert en lecture et en écriture
  */
-int open_container_to_read_write(char *path);
+int open_container_to_read_write(const char *path);
 
 /**
  * Cleanup les threads de vérification en attendant leur terminaison avant

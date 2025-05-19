@@ -1,9 +1,7 @@
 #ifndef CONTAINER_WRITE_H
 #define CONTAINER_WRITE_H
 
-#include "container_block_management.h"
-
-#include <sys/stat.h>
+#include "../structures/inode_block.h"
 
 /**
  * Ecrit toutes les données du fichier donné en argument si il est valide dans l'inode

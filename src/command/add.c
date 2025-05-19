@@ -1,6 +1,13 @@
 #include "add.h"
 
-int add_cmd(struct command *command) {
+#include "../container/container_inode_management.h"
+#include "../container/container_utils.h"
+#include "../container/container_write.h"
+
+#include <stdio.h>
+#include <unistd.h>
+
+int add_cmd(const struct command *command) {
     if (command->command_type != Add) {
         perror("Add run the wrong command");
         return EXIT_FAILURE;

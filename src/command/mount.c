@@ -1,6 +1,11 @@
 #include "mount.h"
 
-int mount_cmd(struct command *command) {
+#include "../container/container_lock.h"
+#include "../container/container_utils.h"
+
+#include <stdio.h>
+
+int mount_cmd(const struct command *command) {
     if (command->command_type != Mount) {
         perror("Mount run the wrong command");
         return EXIT_FAILURE;

@@ -1,9 +1,7 @@
 #ifndef COMMAND_H
 #define COMMAND_H
 
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #define MAX_ARGUMENT_SIZE 256
 
@@ -37,7 +35,7 @@ struct command {
  * Initialise une commande en lui donnant son type, son chemin de conteneur, son nombre d'argument qui ne doit pas
  * dépasser le nombre max et ses arguments.
  */
-struct command *init_command(COMMAND_TYPE ctype, char *container_path, size_t nb_args, char *args[]);
+struct command *init_command(COMMAND_TYPE ctype, const char *container_path, size_t nb_args, const char *args[]);
 
 /**
  * Libère la mémoire de la structure de commande
