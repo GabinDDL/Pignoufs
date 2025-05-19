@@ -41,19 +41,19 @@ test_info *test_command_parser() {
 }
 
 void test_parse_command_without_command(test_info *info) {
-    char *args[2] = {"pignoufs"};
+    const char *args[2] = {"pignoufs"};
     struct command *command = parse_command(1, args);
     CINTA_ASSERT_NULL(command, info);
 }
 
 void test_parse_command_without_container(test_info *info) {
-    char *args[2] = {"pignoufs", "mkfs"};
+    const char *args[2] = {"pignoufs", "mkfs"};
     struct command *command = parse_command(2, args);
     CINTA_ASSERT_NULL(command, info);
 }
 
 void test_parse_command_help_without_container(test_info *info) {
-    char *args[2] = {"pignoufs", "help"};
+    const char *args[2] = {"pignoufs", "help"};
     struct command *command = parse_command(2, args);
     CINTA_ASSERT_NOT_NULL(command, info);
     CINTA_ASSERT_INT(command->command_type, Help, info);
@@ -64,7 +64,7 @@ void test_parse_command_help_without_container(test_info *info) {
 }
 
 void test_parse_command_with_only_container(test_info *info) {
-    char *args[3] = {"pignoufs", "mkfs", "test_fsname"};
+    const char *args[3] = {"pignoufs", "mkfs", "test_fsname"};
     struct command *command = parse_command(3, args);
     CINTA_ASSERT_NOT_NULL(command, info);
     CINTA_ASSERT_INT(command->command_type, Mkfs, info);
@@ -76,7 +76,7 @@ void test_parse_command_with_only_container(test_info *info) {
 }
 
 void test_parse_command_with_unknown_command(test_info *info) {
-    char *args[4] = {"pignoufs", "test_command", "test_fsname", "arg"};
+    const char *args[4] = {"pignoufs", "test_command", "test_fsname", "arg"};
     struct command *command = parse_command(3, args);
     CINTA_ASSERT_NOT_NULL(command, info);
     CINTA_ASSERT_INT(command->command_type, Unknown, info);
@@ -87,7 +87,7 @@ void test_parse_command_with_unknown_command(test_info *info) {
 }
 
 void test_parse_command_with_few_args(test_info *info) {
-    char *args[6] = {"pignoufs", "cp", "fsname", "arg1", "arg2", "arg3"};
+    const char *args[6] = {"pignoufs", "cp", "fsname", "arg1", "arg2", "arg3"};
     struct command *command = parse_command(6, args);
     CINTA_ASSERT_NOT_NULL(command, info);
     CINTA_ASSERT_INT(command->command_type, Cp, info);
@@ -102,65 +102,67 @@ void test_parse_command_with_few_args(test_info *info) {
     free_command(command);
 }
 void test_parse_command_with_max_args(test_info *info) {
-    char **args = malloc(sizeof(char *) * (MAX_ARGUMENT_SIZE + 3));
+    char **args_malloc = malloc(sizeof(char *) * (MAX_ARGUMENT_SIZE + 3));
 
     for (int i = 0; i < MAX_ARGUMENT_SIZE + 3; i++) {
-        args[i] = malloc((16 * sizeof(char)));
-        if (args[i] == NULL) {
+        args_malloc[i] = malloc((16 * sizeof(char)));
+        if (args_malloc[i] == NULL) {
             perror("malloc");
             exit(1);
         }
         if (i == 0) {
-            sprintf(args[i], "pignoufs");
+            sprintf(args_malloc[i], "pignoufs");
         } else if (i == 1) {
-            sprintf(args[i], "lock");
+            sprintf(args_malloc[i], "lock");
         } else if (i == 2) {
-            sprintf(args[i], "test_container");
+            sprintf(args_malloc[i], "test_container");
         } else {
-            sprintf(args[i], "arg%d", i - 3);
+            sprintf(args_malloc[i], "arg%d", i - 3);
         }
     }
+    const char **args = (const char **)args_malloc;
     struct command *command = parse_command(MAX_ARGUMENT_SIZE + 3, args);
     CINTA_ASSERT_NOT_NULL(command, info);
     CINTA_ASSERT_INT(command->command_type, Lock, info);
     CINTA_ASSERT_INT(command->nb_args, MAX_ARGUMENT_SIZE, info);
     CINTA_ASSERT_NOT_NULL(command->args, info);
     CINTA_ASSERT_NOT_NULL(command->container_path, info);
-    CINTA_ASSERT_STRING(command->container_path, args[2], info);
+    CINTA_ASSERT_STRING(command->container_path, args_malloc[2], info);
 
     for (size_t i = 0; i < MAX_ARGUMENT_SIZE; i++) {
-        CINTA_ASSERT_STRING(command->args[i], args[i + 3], info);
-        free(args[i + 3]);
+        CINTA_ASSERT_STRING(command->args[i], args_malloc[i + 3], info);
+        free(args_malloc[i + 3]);
     }
     for (size_t i = 0; i < 3; i++) {
-        free(args[i]);
+        free(args_malloc[i]);
     }
-    free(args);
+    free(args_malloc);
     free_command(command);
 }
 void test_parse_command_with_upper_than_max_args(test_info *info) {
-    char **args = malloc(sizeof(char *) * (MAX_ARGUMENT_SIZE + 4));
+    char **args_malloc = malloc(sizeof(char *) * (MAX_ARGUMENT_SIZE + 4));
     for (int i = 0; i < MAX_ARGUMENT_SIZE + 4; i++) {
-        args[i] = malloc((16 * sizeof(char)));
-        if (args[i] == NULL) {
+        args_malloc[i] = malloc((16 * sizeof(char)));
+        if (args_malloc[i] == NULL) {
             perror("malloc");
             exit(1);
         }
         if (i == 0) {
-            sprintf(args[i], "pignoufs");
+            sprintf(args_malloc[i], "pignoufs");
         } else if (i == 1) {
-            sprintf(args[i], "lock");
+            sprintf(args_malloc[i], "lock");
         } else if (i == 2) {
-            sprintf(args[i], "test_container");
+            sprintf(args_malloc[i], "test_container");
         } else {
-            sprintf(args[i], "arg%d", i - 3);
+            sprintf(args_malloc[i], "arg%d", i - 3);
         }
     }
+    const char **args = (const char **)args_malloc;
     struct command *command = parse_command(MAX_ARGUMENT_SIZE + 4, args);
     CINTA_ASSERT_NULL(command, info);
     for (size_t i = 0; i < MAX_ARGUMENT_SIZE + 4; i++) {
-        free(args[i]);
+        free(args_malloc[i]);
     }
-    free(args);
+    free(args_malloc);
     free_command(command);
 }
