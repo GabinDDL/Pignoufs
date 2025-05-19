@@ -1,8 +1,10 @@
 #ifndef INPUT_H
 #define INPUT_H
 
-#include "../container/container.h"
 #include "command.h"
+
+#include "../container/container_inode_management.h"
+#include "../container/container_write.h"
 
 /**
  * Execute la commande input qui écrit l'entrée standard dans le fichier

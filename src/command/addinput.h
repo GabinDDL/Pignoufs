@@ -1,8 +1,10 @@
 #ifndef ADDINPUT_H
 #define ADDINPUT_H
 
-#include "../container/container.h"
 #include "command.h"
+
+#include "../container/container_inode_management.h"
+#include "../container/container_write.h"
 
 /**
  * Execute la commande addinput qui ajoute l'entrée standard dans le fichier

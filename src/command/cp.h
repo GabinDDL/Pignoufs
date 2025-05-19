@@ -1,8 +1,10 @@
 #ifndef CP_H
 #define CP_H
 
-#include "../container/container.h"
 #include "command.h"
+
+#include "../container/container_inode_management.h"
+#include "../container/container_write.h"
 
 /**
  * Execute la commande cp qui copie les données du 1er argument dans le 2ème

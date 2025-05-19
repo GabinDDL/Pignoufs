@@ -1,8 +1,9 @@
 #ifndef LOCK_H
 #define LOCK_H
 
-#include "../container/container.h"
 #include "command.h"
+
+#include "../container/container_inode_management.h"
 
 /**
  * Execute la commande lock qui verrouille en lecture si r est donné en

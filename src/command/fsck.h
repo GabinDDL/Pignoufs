@@ -1,8 +1,9 @@
 #ifndef FSCK_H
 #define FSCK_H
 
-#include "../container/container.h"
 #include "command.h"
+
+#include "../container/container_verification.h"
 
 /**
  * Execute la commande fsck qui démonte le conteneur et qui procède à plusieurs vérifications :

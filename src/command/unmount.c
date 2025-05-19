@@ -1,5 +1,4 @@
 #include "unmount.h"
-#include <stdio.h>
 
 int unmount_cmd(struct command *command) {
     if (command->command_type != Unmount) {
