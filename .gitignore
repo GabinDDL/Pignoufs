@@ -56,3 +56,6 @@ dkms.conf
 
 # IDeas
 .idea
+
+# Project executable
+pignoufs
