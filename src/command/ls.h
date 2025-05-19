@@ -1,10 +1,11 @@
 #ifndef LS_H
 #define LS_H
 
-#include "../container/container.h"
 #include "../structures/block_info.h"
 #include "../structures/inode_block.h"
 #include "command.h"
+
+#include "../container/container_inode_management.h"
 
 /*
  * Affichage des fichiers du container
