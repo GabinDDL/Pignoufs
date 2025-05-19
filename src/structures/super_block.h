@@ -20,8 +20,8 @@ struct super_block_data {
 };
 
 struct super_block {
-    struct block_info info;
     struct super_block_data data;
+    struct block_info info;
 };
 
 /**

@@ -30,8 +30,8 @@ struct inode_block_data {
 };
 
 struct inode_block {
-    struct block_info info;
     struct inode_block_data data;
+    struct block_info info;
 };
 
 /*

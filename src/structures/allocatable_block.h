@@ -13,18 +13,18 @@
 #define ADDRESS_BLOCK_LEN 1000
 
 struct address_block {
-    struct block_info info;
     int address[ADDRESS_BLOCK_LEN];
+    struct block_info info;
 };
 
 struct data_block {
-    struct block_info info;
     char data[EFFECTIVE_BLOCK_SIZE];
+    struct block_info info;
 };
 
 struct allocatable_block {
-    struct block_info info;
     char data[EFFECTIVE_BLOCK_SIZE];
+    struct block_info info;
 };
 
 /*
