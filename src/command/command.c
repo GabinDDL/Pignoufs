@@ -1,7 +1,9 @@
 #include "command.h"
+
+#include <stdio.h>
 #include <string.h>
 
-struct command *init_command(COMMAND_TYPE ctype, char *container_path, size_t nb_args, char *args[]) {
+struct command *init_command(COMMAND_TYPE ctype, const char *container_path, size_t nb_args, const char *args[]) {
     if (nb_args > MAX_ARGUMENT_SIZE) { // Check du nombre d'arguments
         perror("Cannot initialize a number of args upper than the max");
         return NULL;

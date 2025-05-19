@@ -3,7 +3,7 @@
 #include "run/command_parser.h"
 #include "run/command_runner.h"
 
-int main(int argc, char *argv[]) {
+int main(int argc, const char *argv[]) {
     struct command *command = parse_command(argc, argv);
     if (command == NULL) {
         return EXIT_FAILURE;

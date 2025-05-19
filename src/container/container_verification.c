@@ -1,9 +1,20 @@
 #include "container_verification.h"
 
+#include "../structures/allocatable_block.h"
+#include "../structures/block.h"
+#include "container_load.h"
+#include "container_sha1.h"
+#include "container_utils.h"
+
+#include <limits.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 /**
  * Retourne true si la taille du conteneur est cohérente avec le nombre de bloc
  */
-bool verify_size_of_container(int fd, unsigned nb_blocks) {
+static bool verify_size_of_container(int fd, unsigned nb_blocks) {
     struct stat st;
     if (fstat(fd, &st) == -1) {
         perror("fstat");
@@ -17,7 +28,7 @@ bool verify_size_of_container(int fd, unsigned nb_blocks) {
 /**
  * Retourne true si le magic number du super bloc est valide
  */
-bool verify_magic_number(struct super_block *sp) {
+static bool verify_magic_number(const struct super_block *sp) {
     for (unsigned i = 0; i < MAGIC_NUMBER_SIZE; i++) {
         if (sp->data.magic[i] != MAGIC_NUMBER[i]) { // Vérifie les caractères du magic numbe
             return false;
@@ -29,7 +40,7 @@ bool verify_magic_number(struct super_block *sp) {
 /**
  * Retourne true si les données du super bloc sont cohérentes
  */
-bool verify_coherence_superblock_data(struct super_block *sp) {
+static bool verify_coherence_superblock_data(const struct super_block *sp) {
     unsigned nb_bitmaps = get_nb_bitmaps(sp->data.nb_b);
 
     if (sp->data.nb_b != 1 + nb_bitmaps + sp->data.nb_i + sp->data.nb_a) { // Tout les blocs sont comptés
@@ -50,7 +61,7 @@ bool verify_coherence_superblock_data(struct super_block *sp) {
 /**
  * Returns true if type of blocks is coherent with its place and super bloc data
  */
-bool verify_types_of_blocks(struct super_block *sp, struct block *blocks) {
+static bool verify_types_of_blocks(const struct super_block *sp, const struct block *blocks) {
     unsigned nb_bitmaps = sp->data.nb_b - sp->data.nb_a - sp->data.nb_i - 1;
 
     if (blocks[0].info.type != Super) { // Le premier bloc doit être un super bloc
@@ -99,7 +110,7 @@ bool verify_types_of_blocks(struct super_block *sp, struct block *blocks) {
 /**
  * Returns true if the type or existence of block is coherent with the allocation in bitmap
  */
-bool verify_allocated(struct super_block *sp, struct block *blocks) {
+static bool verify_allocated(const struct super_block *sp, const struct block *blocks) {
     unsigned nb_bitmaps = sp->data.nb_b - 1 - sp->data.nb_i - sp->data.nb_a;
 
     unsigned current_bitmap = 0;        // Id du bitmap courant

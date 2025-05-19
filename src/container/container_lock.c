@@ -1,5 +1,18 @@
 #include "container_lock.h"
 
+#include "../structures/block_info.h"
+#include "../structures/inode_block.h"
+#include "../structures/super_block.h"
+#include "container_sha1.h"
+#include "container_utils.h"
+
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
 int lock_block_range(int fd, bool is_read, size_t place, size_t size) {
     size_t block_size = get_block_size();
     struct flock fl;
@@ -41,7 +54,7 @@ int unlock_block_range(int fd, size_t place, size_t size) {
 /**
  * Fonction de thread pour initialiser les sémaphores d'écriture pour une rangée de blocs
  */
-void *init_blocks_lock_semaphore_range(void *arg) {
+static void *init_blocks_lock_semaphore_range(void *arg) {
     struct block_range_thread_arg *thread_arg = arg;
 
     for (size_t i = thread_arg->start; i < thread_arg->end; i++) { // On parcourt la rangée de blocs
@@ -58,7 +71,7 @@ void *init_blocks_lock_semaphore_range(void *arg) {
 /**
  * Fonction de thread pour détruire les sémaphores d'écriture pour une rangée de blocs
  */
-void *destroy_blocks_lock_semaphore_range(void *arg) {
+static void *destroy_blocks_lock_semaphore_range(void *arg) {
     struct block_range_thread_arg *thread_arg = arg;
 
     for (size_t i = thread_arg->start; i < thread_arg->end; i++) { // On parcourt la rangée de blocs
@@ -76,7 +89,7 @@ void *destroy_blocks_lock_semaphore_range(void *arg) {
  * Gère l'initialisation ou la destruction en fonction de init des sémaphores d'inodes du conteneur
  * à une certaine place et à un certain nombre
  */
-int manage_blocks_lock_semaphores(int fd, size_t place, int32_t nb_blocks, bool init) {
+static int manage_blocks_lock_semaphores(int fd, size_t place, int32_t nb_blocks, bool init) {
     size_t block_size = get_block_size();
     struct block *blcks =
         mmap(NULL, block_size * nb_blocks, PROT_READ | PROT_WRITE, MAP_SHARED, fd,

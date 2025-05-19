@@ -2,7 +2,6 @@
 #define SUPER_BLOCK_H
 
 #include "block_info.h"
-#include <stdint.h>
 
 #define MAGIC_NUMBER_SIZE 8
 #define SUPER_BLOCK_ZERO 3972

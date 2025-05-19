@@ -6,6 +6,6 @@
 /**
  * Execute la commande help qui affiche l'aide des commandes de pignoufs
  */
-int help_cmd(struct command *command);
+int help_cmd(const struct command *command);
 
 #endif // HELP_H

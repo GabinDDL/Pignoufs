@@ -1,6 +1,13 @@
 #include "cp.h"
 
-int cp_cmd(struct command *command) {
+#include "../container/container_inode_management.h"
+#include "../container/container_utils.h"
+#include "../container/container_write.h"
+
+#include <stdio.h>
+#include <unistd.h>
+
+int cp_cmd(const struct command *command) {
     if (command->command_type != Cp) {
         perror("Cp run the wrong command");
         return EXIT_FAILURE;

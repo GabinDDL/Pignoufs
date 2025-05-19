@@ -1,6 +1,13 @@
 #include "addinput.h"
 
-int addinput_cmd(struct command *command) {
+#include "../container/container_inode_management.h"
+#include "../container/container_utils.h"
+#include "../container/container_write.h"
+
+#include <stdio.h>
+#include <unistd.h>
+
+int addinput_cmd(const struct command *command) {
     if (command->command_type != AddInput) {
         perror("AddInput run the wrong command");
         return EXIT_FAILURE;

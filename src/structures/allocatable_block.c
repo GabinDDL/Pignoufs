@@ -1,5 +1,11 @@
 #include "allocatable_block.h"
 
+#include "../utils/hash.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 struct allocatable_block *get_init_free_allocatable_block() {
     /* Mise en place de la structure */
     size_t block_size = get_block_size();
@@ -60,7 +66,7 @@ int set_address_at(struct address_block *a, size_t index, int addr) {
     return EXIT_SUCCESS;
 }
 
-int find_free_address(struct address_block *block) {
+int find_free_address(const struct address_block *block) {
     for (int i = 0; i < ADDRESS_BLOCK_LEN; i++) {
         if (block->address[i] == -1)
             return i;

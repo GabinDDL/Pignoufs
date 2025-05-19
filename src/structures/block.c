@@ -1,6 +1,11 @@
 #include "block.h"
 
-int verify_sha1(struct block *blck) {
+#include "../utils/hash.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+int verify_sha1(const struct block *blck) {
     unsigned char hash[SHA_DIGEST_LENGTH];
     get_hash_of(&blck->data, EFFECTIVE_BLOCK_SIZE, hash);
 

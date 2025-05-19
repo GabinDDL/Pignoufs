@@ -1,9 +1,9 @@
 #ifndef CONTAINER_BLOCK_MANAGEMENT_H
 #define CONTAINER_BLOCK_MANAGEMENT_H
 
-#include "container_allocation.h"
-#include "container_load.h"
-#include "container_utils.h"
+#include "../structures/inode_block.h"
+
+#include <stdlib.h>
 
 /**
  * Calcule le nombre de block d'un fichier pour une taille donnée
@@ -25,6 +25,6 @@ int remove_nb_block_data_of_file(int fd, struct inode_block *inode, size_t nb_to
 /**
  * Retourne les nb dernieres adresses de blocs de données du fichier donné en argument
  */
-int *get_nb_last_data_blocks_addresses_of_file(int fd, struct inode_block *inode, size_t nb);
+int *get_nb_last_data_blocks_addresses_of_file(int fd, const struct inode_block *inode, size_t nb);
 
 #endif // CONTAINER_BLOCK_MANAGEMENT_H

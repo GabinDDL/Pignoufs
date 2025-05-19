@@ -1,6 +1,12 @@
 #include "container_read.h"
 
-int print_inode_block(int fd, struct inode_block *inode) {
+#include "container_block_management.h"
+#include "container_load.h"
+#include "container_utils.h"
+
+#include <stdio.h>
+
+int print_inode_block(int fd, const struct inode_block *inode) {
     /* Récupération de toutes les adresses de données */
     size_t nb_blocks = compute_nb_block_data_with_size(inode->data.size);
     int *addrs_read = get_nb_last_data_blocks_addresses_of_file(fd, inode, nb_blocks);

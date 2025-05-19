@@ -3,10 +3,6 @@
 
 #include <openssl/sha.h>
 #include <semaphore.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 #define EFFECTIVE_BLOCK_SIZE 4000
 #define OTHER_DATA_SIZE 4

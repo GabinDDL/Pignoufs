@@ -1,9 +1,25 @@
 #include "container_initialization.h"
 
+#include "../structures/allocatable_block.h"
+#include "../structures/bitmap_block.h"
+#include "../structures/block_info.h"
+#include "../structures/inode_block.h"
+#include "../structures/super_block.h"
+#include "container_lock.h"
+#include "container_utils.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
 /**
  * Crée un conteneur au chemin qui ne devrait pas déjà exister
  */
-int create_container(char *path) {
+static int create_container(const char *path) {
     int fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0600); // Seulement l'utilisateur peut accéder au conteneur
 
     if (fd < 0) {
@@ -19,7 +35,7 @@ int create_container(char *path) {
 /**
  * Tronque le conteneur avec le nombre de blocs qui devrait être à l'intérieur
  */
-int truncate_container(int fd, int32_t nb_blocks) {
+static int truncate_container(int fd, int32_t nb_blocks) {
     if (ftruncate(fd, nb_blocks * (EFFECTIVE_BLOCK_SIZE + sizeof(struct block_info))) < 0) {
         fprintf(stderr, "Problem while truncating container.\n");
         return EXIT_FAILURE;
@@ -30,7 +46,7 @@ int truncate_container(int fd, int32_t nb_blocks) {
 /**
  * Ecrit size init_block à place du conteneur au descripteur fd
  */
-int write_container_init_blocks(int fd, void *init_block, unsigned place, unsigned size) {
+static int write_container_init_blocks(int fd, void *init_block, unsigned place, unsigned size) {
     if (size == 0) {
         return EXIT_SUCCESS;
     }
@@ -55,7 +71,7 @@ int write_container_init_blocks(int fd, void *init_block, unsigned place, unsign
 /**
  * Initialise le superblock pour un descripteur du conteneur
  */
-int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_allocatable) {
+static int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_allocatable) {
     struct super_block *sp = get_init_super_block(nb_blocks, nb_inodes, nb_allocatable);
     if (write_container_init_blocks(fd, sp, 0, 1) == EXIT_FAILURE) {
         fprintf(stderr, "Error while writing superblock for %d descritor.\n", fd);
@@ -69,7 +85,7 @@ int init_superblock(int fd, int32_t nb_blocks, int32_t nb_inodes, int32_t nb_all
 /**
  * Initialise tout les bitmaps pour un descripteur de conteneur
  */
-int init_bitmap_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps) {
+static int init_bitmap_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps) {
     size_t block_size = get_block_size();
     void *map = mmap(NULL, nb_bitmaps * block_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
                      block_size); // Projection sur tout les bitmaps
@@ -117,7 +133,7 @@ int init_bitmap_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps) {
     return EXIT_SUCCESS;
 }
 
-int init_inode_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes) {
+static int init_inode_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes) {
     struct inode_block *ip = get_init_free_inode_block();
     if (write_container_init_blocks(fd, ip, 1 + nb_bitmaps, nb_inodes) ==
         EXIT_FAILURE) { // Placer après le superblock et les bitmaps
@@ -129,7 +145,7 @@ int init_inode_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes) {
     return EXIT_SUCCESS;
 }
 
-int init_allocatable_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocatable_blocks) {
+static int init_allocatable_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocatable_blocks) {
     struct allocatable_block *ab = get_init_free_allocatable_block();
     if (write_container_init_blocks(fd, ab, 1 + nb_bitmaps + nb_inodes, nb_allocatable_blocks) == EXIT_FAILURE) {
         fprintf(stderr, "Error while writing address blocks for %d descritor.\n", fd);
@@ -144,7 +160,8 @@ int init_allocatable_blocks(int fd, int32_t nb_bitmaps, int32_t nb_inodes, int32
 /**
  * Initialise tout les blocs avec comme descripteur de conteneur fd
  */
-int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t nb_inodes, int32_t nb_allocatable) {
+static int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t nb_inodes,
+                                 int32_t nb_allocatable) {
     if (init_superblock(fd, nb_blocks, nb_inodes, nb_allocatable) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
@@ -160,7 +177,7 @@ int init_container_blocks(int fd, int32_t nb_blocks, int32_t nb_bitmaps, int32_t
     return EXIT_SUCCESS;
 }
 
-int init_container(char *path, int32_t nb_inodes, int32_t nb_allocatable) {
+int init_container(const char *path, int32_t nb_inodes, int32_t nb_allocatable) {
     if (nb_inodes < 0 || nb_allocatable < 0) {
         fprintf(stderr, "Values of inodes or allocatable should not be negatives\n");
         return EXIT_FAILURE;

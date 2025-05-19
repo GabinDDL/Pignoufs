@@ -1,14 +1,7 @@
 #ifndef ADDRESS_BLOCK_H
 #define ADDRESS_BLOCK_H
 
-#include "../utils/hash.h"
 #include "block_info.h"
-
-#include <stdbool.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 #define ADDRESS_BLOCK_LEN 1000
 
@@ -61,7 +54,7 @@ int set_address_at(struct address_block *a, size_t index, int addr);
 /*
  * Recherche d'une addresse libre dans le bloc d'addresse
  */
-int find_free_address(struct address_block *block);
+int find_free_address(const struct address_block *block);
 
 /*
  * Ecrit data dans le bloc de donnée si c'est possible

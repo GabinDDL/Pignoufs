@@ -1,9 +1,11 @@
 #include "help.h"
 
+#include <stdio.h>
+
 /**
  * Print l'aide des commandes de pignoufs
  */
-void print_help() {
+static void print_help() {
     printf("\033[1m*- COMMANDS HELP -*\033[0m\n\n\n");
     printf("- \033[1mmkfs fsname nb_i nb_a\033[0m : creates a new file system, stored in the container (regular "
            "file) "
@@ -54,7 +56,7 @@ void print_help() {
     printf("- \033[1munmount fsname\033[0m : unmount blocks locks tools for the container.\n\n");
 }
 
-int help_cmd(struct command *command) {
+int help_cmd(const struct command *command) {
     if (command->command_type != Help) {
         perror("Help run the wrong command");
         return EXIT_FAILURE;

@@ -3,8 +3,6 @@
 
 #include "command.h"
 
-#include "../container/container_inode_management.h"
-
-int rm_cmd(struct command *c);
+int rm_cmd(const struct command *c);
 
 #endif

@@ -3,8 +3,6 @@
 
 #include "command.h"
 
-#include "../container/container_verification.h"
-
 /**
  * Execute la commande fsck qui démonte le conteneur et qui procède à plusieurs vérifications :
  * - Le magic number du super bloc
@@ -15,6 +13,6 @@
  * bitmap alloués
  * - Si tout les blocs ont le bon hash par rapport à leur données
  */
-int fsck_cmd(struct command *command);
+int fsck_cmd(const struct command *command);
 
 #endif // FSCK_H

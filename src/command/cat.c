@@ -1,6 +1,14 @@
 #include "cat.h"
 
-int cat_cmd(struct command *c) {
+#include "../container/container_inode_management.h"
+#include "../container/container_read.h"
+#include "../container/container_utils.h"
+#include "../structures/inode_block.h"
+
+#include <stdio.h>
+#include <unistd.h>
+
+int cat_cmd(const struct command *c) {
     /* On vérifie la nature de la commande */
     if (c->command_type != Cat) {
         perror("Cp run the wrong command");

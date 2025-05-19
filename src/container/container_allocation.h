@@ -1,8 +1,10 @@
 #ifndef CONTAINER_ALLOCATION_H
 #define CONTAINER_ALLOCATION_H
 
-#include "../structures/allocatable_block.h"
+#include "../structures/block_info.h"
 #include "container_load.h"
+
+#include <stdlib.h>
 
 /**
  * Alloue une liste de blocs allouables de taille size et renvoie les adresses

@@ -1,16 +1,16 @@
 #include "container_load.h"
 
-/**
- * Cleanup le load du bitmap block donné
- */
+#include "container_sha1.h"
+#include "container_utils.h"
+
+#include <stdio.h>
+#include <sys/mman.h>
+
 void cleanup_bitmap_block(int fd, struct bitmap_block *bitmap, size_t block_index) {
     unlock_block_range(fd, 1 + block_index, 1);
     munmap(bitmap, get_block_size());
 }
 
-/**
- * Load le bitmap avec son index en le vérifiant en changeant threads par son thread de vérification
- */
 struct bitmap_block *load_bitmap_block(int fd, size_t index, bool to_read, unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
     struct bitmap_block *bitmap =
@@ -24,17 +24,11 @@ struct bitmap_block *load_bitmap_block(int fd, size_t index, bool to_read, unsig
     return bitmap;
 }
 
-/**
- * Cleanup le load de l'inode block donné
- */
 void cleanup_inode_block(int fd, struct inode_block *inode, size_t block_index, size_t nb_bitmaps) {
     unlock_block_range(fd, 1 + nb_bitmaps + block_index, 1);
     munmap(inode, get_block_size());
 }
 
-/**
- * Load l'inode avec son index en le vérifiant en changeant threads par son thread de vérification
- */
 struct inode_block *load_inode_block(int fd, size_t index, bool to_read, size_t nb_bitmaps, unsigned nb_threads,
                                      pthread_t **threads) {
     size_t block_size = get_block_size();
@@ -49,17 +43,11 @@ struct inode_block *load_inode_block(int fd, size_t index, bool to_read, size_t 
     return inode;
 }
 
-/**
- * Cleanup le load de l'inode block donné
- */
 void cleanup_super_block(int fd, struct super_block *sp) {
     unlock_block_range(fd, 0, 1);
     munmap(sp, get_block_size());
 }
 
-/**
- * Load le superblock en le vérifiant en changeant threads par son thread de vérification
- */
 struct super_block *load_super_block(int fd, bool to_read, unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
     struct super_block *sp = mmap(NULL, block_size, get_prot_for_read_write(to_read), MAP_SHARED, fd, 0);
@@ -80,19 +68,12 @@ struct super_block *get_super_block_to_read(int fd) {
     return sp;
 }
 
-/**
- * Cleanup le load du block allouable donné
- */
-
 void cleanup_allocatable_block(int fd, struct allocatable_block *b, size_t idx, size_t nb_bitmaps, size_t nb_inodes) {
     size_t addr = 1 + nb_bitmaps + nb_inodes + idx;
     unlock_block_range(fd, addr, 1);
     munmap(b, get_block_size());
 }
 
-/**
- * Load le block allouable avec son index en le vérifiant en changeant threads par son thread de vérification
- */
 struct allocatable_block *load_allocatable_block(int fd, size_t idx, bool to_read, size_t nb_bitmaps, size_t nb_inodes,
                                                  unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
@@ -108,17 +89,11 @@ struct allocatable_block *load_allocatable_block(int fd, size_t idx, bool to_rea
     return b;
 }
 
-/**
- * Cleanup le load du block donné
- */
 void cleanup_block(int fd, struct block *b, size_t addr) {
     unlock_block_range(fd, addr, 1);
     munmap(b, get_block_size());
 }
 
-/**
- * Load le block avec son adresse en le vérifiant en changeant threads par son thread de vérification
- */
 struct block *load_block(int fd, size_t addr, bool to_read, unsigned nb_threads, pthread_t **threads) {
     size_t block_size = get_block_size();
     struct block *b = mmap(NULL, block_size, get_prot_for_read_write(to_read), MAP_SHARED, fd, addr * block_size);

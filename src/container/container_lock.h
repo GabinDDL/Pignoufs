@@ -1,18 +1,8 @@
 #ifndef CONTAINER_LOCK_H
 #define CONTAINER_LOCK_H
 
-#include <fcntl.h>
-#include <pthread.h>
 #include <stdbool.h>
 #include <stdlib.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
-#include "../structures/block_info.h"
-#include "../structures/inode_block.h"
-#include "../structures/super_block.h"
-#include "container_sha1.h"
-#include "container_utils.h"
 
 /**
  * Verrouille une rangée de blocs à une place et d'une taille donnée, en lecture si is_read

@@ -1,6 +1,12 @@
 #include "rm.h"
 
-int rm_cmd(struct command *c) {
+#include "../container/container_inode_management.h"
+#include "../container/container_utils.h"
+
+#include <stdio.h>
+#include <unistd.h>
+
+int rm_cmd(const struct command *c) {
     if (c->command_type != Rm) {
         perror("Rm run the wrong command");
         return EXIT_FAILURE;
@@ -34,5 +40,7 @@ int rm_cmd(struct command *c) {
         remove_inodes(fd, files, size);
 
     free(files);
+    close(fd);
+
     return EXIT_SUCCESS;
 }

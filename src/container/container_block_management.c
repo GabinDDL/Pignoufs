@@ -1,5 +1,13 @@
 #include "container_block_management.h"
 
+#include "../utils/hash.h"
+#include "../utils/int_utils.h"
+#include "container_allocation.h"
+#include "container_load.h"
+#include "container_utils.h"
+
+#include <stdio.h>
+
 size_t compute_nb_block_data_with_size(size_t size) {
     if (size % EFFECTIVE_BLOCK_SIZE == 0) {
         return size / EFFECTIVE_BLOCK_SIZE;
@@ -11,7 +19,7 @@ size_t compute_nb_block_data_with_size(size_t size) {
  * Calcule le nombre de bloc d'indirection simple à ajouter en fonction du nombre courant de blocs de données et du
  * nombre de blocs de données à ajouter
  */
-size_t compute_nb_simple_indirection_to_add(size_t current_datas, size_t nb_to_add) {
+static size_t compute_nb_simple_indirection_to_add(size_t current_datas, size_t nb_to_add) {
     size_t before = current_datas <= INODE_NB_ADDRESS
                         ? 0
                         : ((current_datas - INODE_NB_ADDRESS - 1) / ADDRESS_BLOCK_LEN) + 1; // Nombre de blocs avant
@@ -26,8 +34,8 @@ size_t compute_nb_simple_indirection_to_add(size_t current_datas, size_t nb_to_a
  * Calcule le nombre totale de blocs à ajouter en remplissant le booleen si un bloc de double indirection doit être
  * ajouté, et le nombre de bloc d'indirection simple à ajouter
  */
-size_t compute_nb_blocks_to_allocate(size_t nb_block_data, size_t nb_to_add, bool *has_double_to_add,
-                                     size_t *nb_simple) {
+static size_t compute_nb_blocks_to_allocate(size_t nb_block_data, size_t nb_to_add, bool *has_double_to_add,
+                                            size_t *nb_simple) {
     *has_double_to_add = nb_block_data <= INODE_NB_ADDRESS && nb_block_data + nb_to_add > INODE_NB_ADDRESS;
     *nb_simple = compute_nb_simple_indirection_to_add(nb_block_data, nb_to_add);
     return (*has_double_to_add ? 1 : 0) + *nb_simple + nb_to_add;
@@ -36,7 +44,7 @@ size_t compute_nb_blocks_to_allocate(size_t nb_block_data, size_t nb_to_add, boo
 /**
  * Renvoie la liste des types de blocs à ajouter
  */
-BLOCK_TYPE *get_block_types(size_t nb_datas, bool has_double_to_add, size_t nb_simple) {
+static BLOCK_TYPE *get_block_types(size_t nb_datas, bool has_double_to_add, size_t nb_simple) {
     BLOCK_TYPE *types = malloc(sizeof(BLOCK_TYPE) * ((has_double_to_add ? 1 : 0) + nb_simple + nb_datas));
     if (types == NULL) {
         perror("Error when malloc block types");
@@ -62,9 +70,9 @@ BLOCK_TYPE *get_block_types(size_t nb_datas, bool has_double_to_add, size_t nb_s
 /**
  * Ecrit les adresses de blocs d'indirection simple dans le double
  */
-int write_simple_indirection_blocks_into_double(int fd, struct inode_block *inode, int *addr_blocks,
-                                                size_t nb_threads_for_sha1, size_t offset, size_t nb_simple,
-                                                size_t nb_block_data) {
+static int write_simple_indirection_blocks_into_double(int fd, struct inode_block *inode, int *addr_blocks,
+                                                       size_t nb_threads_for_sha1, size_t offset, size_t nb_simple,
+                                                       size_t nb_block_data) {
     pthread_t *threads = NULL;
     // On load le bloc de double indirection du fichier
     struct address_block *double_block = (struct address_block *)load_block(fd, inode->data.double_interaction_block_nb,
@@ -90,8 +98,8 @@ int write_simple_indirection_blocks_into_double(int fd, struct inode_block *inod
 /**
  * Ecrit les adresses de blocs de données direct de l'inode jusqu'au maximum possible
  */
-size_t write_inode_direct_data_blocks(struct inode_block *inode, int *addr_blocks, size_t nb_block_data,
-                                      size_t nb_datas_to_add, size_t offset) {
+static size_t write_inode_direct_data_blocks(struct inode_block *inode, int *addr_blocks, size_t nb_block_data,
+                                             size_t nb_datas_to_add, size_t offset) {
     unsigned nb_data_added = 0;
 
     // On s'arrête à la fin ou au maximum que peut contenir l'inode
@@ -109,8 +117,9 @@ size_t write_inode_direct_data_blocks(struct inode_block *inode, int *addr_block
 /**
  * Ecrit les adresses des blocs de données dans les simples
  */
-int write_data_blocks_into_simples(int fd, struct inode_block *inode, int *addr_blocks, size_t nb_threads_for_sha1,
-                                   size_t offset, size_t nb_to_add, size_t nb_data_added, size_t nb_block_data) {
+static int write_data_blocks_into_simples(int fd, struct inode_block *inode, int *addr_blocks,
+                                          size_t nb_threads_for_sha1, size_t offset, size_t nb_to_add,
+                                          size_t nb_data_added, size_t nb_block_data) {
     pthread_t *threads;
     struct address_block *double_block = (struct address_block *)load_block(
         fd, inode->data.double_interaction_block_nb, true, nb_threads_for_sha1,
@@ -227,7 +236,7 @@ cleanup:
  * Calcule le nombre de bloc d'indirection simple à enlever en fonction du nombre courant de blocs de données et du
  * nombre de blocs de données à enlever
  */
-size_t compute_nb_simple_indirection_to_remove(size_t current_datas, size_t nb_to_remove) {
+static size_t compute_nb_simple_indirection_to_remove(size_t current_datas, size_t nb_to_remove) {
     size_t before = current_datas <= INODE_NB_ADDRESS
                         ? 0
                         : ((current_datas - INODE_NB_ADDRESS - 1) / ADDRESS_BLOCK_LEN) + 1; // Nombre de blocs avant
@@ -242,8 +251,8 @@ size_t compute_nb_simple_indirection_to_remove(size_t current_datas, size_t nb_t
  * Calcule le nombre totale de blocs à enlver en remplissant le booleen si un bloc de double indirection doit être
  * enlevé, et le nombre de bloc d'indirection simple à enlever
  */
-size_t compute_nb_blocks_to_desallocate(size_t nb_block_data, size_t nb_to_remove, bool *remove_double,
-                                        size_t *nb_simple_to_remove) {
+static size_t compute_nb_blocks_to_desallocate(size_t nb_block_data, size_t nb_to_remove, bool *remove_double,
+                                               size_t *nb_simple_to_remove) {
     *remove_double = nb_block_data > INODE_NB_ADDRESS && nb_block_data - nb_to_remove <= INODE_NB_ADDRESS;
     *nb_simple_to_remove = compute_nb_simple_indirection_to_remove(nb_block_data, nb_to_remove);
     return (*remove_double ? 1 : 0) + *nb_simple_to_remove + nb_to_remove;
@@ -253,9 +262,9 @@ size_t compute_nb_blocks_to_desallocate(size_t nb_block_data, size_t nb_to_remov
  * Enlève les blocs de données restant du dernier bloc simple du fichier, en dimimuant le nombre de blocs
  * de données à enlever et en ajoutant les adresses dans la liste en revois le nouvel index d'adresses
  */
-ssize_t remove_remaining_datas_of_simple_block(int fd, struct address_block *double_block, int *addresses,
-                                               size_t nb_block_data, size_t nb_simple, size_t nb_simple_to_remove,
-                                               size_t *nb_datas_to_remove) {
+static ssize_t remove_remaining_datas_of_simple_block(int fd, struct address_block *double_block, int *addresses,
+                                                      size_t nb_block_data, size_t nb_simple,
+                                                      size_t nb_simple_to_remove, size_t *nb_datas_to_remove) {
     size_t idx_addrs = 0;
     size_t nb_threads = 1;
     pthread_t *threads = NULL;
@@ -291,9 +300,9 @@ ssize_t remove_remaining_datas_of_simple_block(int fd, struct address_block *dou
  * bloc simple, remplis la liste d'adresse avec les adresses à dealloc et renvoie le nouvel index pour cette même
  * adresse
  */
-ssize_t remove_simple_addresses_of_double_block(int fd, struct inode_block *inode, int *addresses, size_t nb_block_data,
-                                                size_t nb_simple_to_remove, bool remove_double,
-                                                size_t *nb_datas_to_remove) {
+static ssize_t remove_simple_addresses_of_double_block(int fd, struct inode_block *inode, int *addresses,
+                                                       size_t nb_block_data, size_t nb_simple_to_remove,
+                                                       bool remove_double, size_t *nb_datas_to_remove) {
     size_t idx_addrs = 0;
     size_t nb_simple =
         ((nb_block_data - INODE_NB_ADDRESS - 1) / ADDRESS_BLOCK_LEN) + 1; // Nombre de bloc simple pour le fichier
@@ -364,8 +373,8 @@ ssize_t remove_simple_addresses_of_double_block(int fd, struct inode_block *inod
  * Enlève les blocs d'adresses de l'inode directement, en donnant les adresses dans la liste d'adresses
  * et en revoyant le nouveau indice d'index de cette liste
  */
-ssize_t remove_inode_direct_addresses(struct inode_block *inode, int *addresses, size_t nb_block_data,
-                                      size_t nb_to_remove) {
+static ssize_t remove_inode_direct_addresses(struct inode_block *inode, int *addresses, size_t nb_block_data,
+                                             size_t nb_to_remove) {
     size_t idx_addrs = 0;
     size_t end = nb_block_data <= INODE_NB_ADDRESS
                      ? nb_block_data
@@ -383,8 +392,8 @@ ssize_t remove_inode_direct_addresses(struct inode_block *inode, int *addresses,
 /**
  * Renvoie la liste des adresses de blocs à désallouer
  */
-int *get_addresses_to_desallocate(int fd, struct inode_block *inode, size_t nb_block_data, size_t nb_to_remove,
-                                  bool remove_double, size_t nb_simple_to_remove, size_t nb_to_desalloc) {
+static int *get_addresses_to_desallocate(int fd, struct inode_block *inode, size_t nb_block_data, size_t nb_to_remove,
+                                         bool remove_double, size_t nb_simple_to_remove, size_t nb_to_desalloc) {
     int *addresses = malloc(sizeof(int) * nb_to_desalloc); // On alloue une liste d'adresses
     if (!addresses) {
         fprintf(stderr, "Error when malloc addresses to desallocate.\n");
@@ -448,7 +457,7 @@ int remove_nb_block_data_of_file(int fd, struct inode_block *inode, size_t nb_to
     return res;
 }
 
-int *get_nb_last_data_blocks_addresses_of_file(int fd, struct inode_block *inode, size_t nb) {
+int *get_nb_last_data_blocks_addresses_of_file(int fd, const struct inode_block *inode, size_t nb) {
     size_t nb_datas = compute_nb_block_data_with_size(inode->data.size); // Nombre de blocs de données du fichier
     if (nb_datas < nb) {                                                 // Si il y a moins de blocs que demandé
         fprintf(stderr, "Cannot get more last data blocks than the file have.\n");
