@@ -59,11 +59,13 @@ static void print_help() {
         "[\033[1m-mtime\033[0m] [\033[1m-size\033[0m] : Display the names of all files stored in "
         "the filesystem \033[1mfsname\033[0m.\n\n"
         "  \033[1mfind fsname -name nom\033[0m : display files whose name contains the given argument\n"
-        "  \033[1mfind fsname -atime date\033[0m : display files whose last access time correspond to the given argument\n"
+        "  \033[1mfind fsname -atime date\033[0m : display files whose last access time correspond to the given "
+        "argument\n"
         "  \033[1mfind fsname -ctime date\033[0m : display files whose creation time correspond to the given argument\n"
         "  \033[1mfind fsname -mtime date\033[0m : display files whose last modification time correspond to the given "
         "argument\n"
-        "  \033[1mfind fsname -size [+/-]size\033[0m : display files whose size correspond to the given argument (+wanted_size / "
+        "  \033[1mfind fsname -size [+/-]size\033[0m : display files whose size correspond to the given argument "
+        "(+wanted_size / "
         "-wanted_size)\n");
 }
 
