@@ -18,6 +18,11 @@ int find_cmd(const struct command *c) {
         return EXIT_FAILURE;
     }
 
+    if (c->nb_args % 2 == 1) {
+        fprintf(stderr, "Wrong number of argument for find : %ld should be even.\n", c->nb_args);
+        return EXIT_FAILURE;
+    }
+
     int name = -1;
     int creation_time = -1;
     int access_time = -1;
@@ -35,12 +40,12 @@ int find_cmd(const struct command *c) {
     }
 
     int size = 0;
-    for (int i = 0; i < c->nb_args; i++) {
+    for (int i = 0; i < c->nb_args; i+=2) {
         if (strcmp(c->args[i], "-name") == 0) {
             flags = true;
             if (name == -1) {
                 name = size;
-                list[size++] = c->args[++i];
+                list[size++] = c->args[i + 1];
             } else {
                 fprintf(stderr, "Flag -name already used !");
                 return EXIT_FAILURE;
@@ -49,7 +54,7 @@ int find_cmd(const struct command *c) {
             flags = true;
             if (creation_time == -1) {
                 creation_time = size;
-                list[size++] = c->args[++i];
+                list[size++] = c->args[i + 1];
             } else {
                 fprintf(stderr, "Flag -ctime already used !");
                 return EXIT_FAILURE;
@@ -58,7 +63,7 @@ int find_cmd(const struct command *c) {
             flags = true;
             if (access_time == -1) {
                 access_time = size;
-                list[size++] = c->args[++i];
+                list[size++] = c->args[i + 1];
             } else {
                 fprintf(stderr, "Flag -atime already used !");
                 return EXIT_FAILURE;
@@ -67,7 +72,7 @@ int find_cmd(const struct command *c) {
             flags = true;
             if (modification_time == -1) {
                 modification_time = size;
-                list[size++] = c->args[++i];
+                list[size++] = c->args[i + 1];
             } else {
                 fprintf(stderr, "Flag -mtime already used !");
                 return EXIT_FAILURE;
@@ -77,7 +82,7 @@ int find_cmd(const struct command *c) {
             if ((c->args[i + 1])[0] == '+') {
                 if (supSize == -1) {
                     supSize = size;
-                    list[size++] = c->args[++i];
+                    list[size++] = c->args[i + 1];
                 } else {
                     fprintf(stderr, "Flag -size already used !");
                     return EXIT_FAILURE;
@@ -85,14 +90,14 @@ int find_cmd(const struct command *c) {
             } else if ((c->args[i + 1])[0] == '-') {
                 if (infSize == -1) {
                     infSize = size;
-                    list[size++] = c->args[++i];
+                    list[size++] = c->args[i + 1];
                 } else {
                     fprintf(stderr, "Flag -name already used !");
                     return EXIT_FAILURE;
                 }
             } else if (eqSize == -1) {
                 eqSize = size;
-                list[size++] = c->args[++i];
+                list[size++] = c->args[i + 1];
             } else {
                 fprintf(stderr, "Flag -size already used !");
                 return EXIT_FAILURE;
