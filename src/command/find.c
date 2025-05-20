@@ -102,7 +102,7 @@ int find_cmd(const struct command *c) {
             } else
                 eqSize_end++;
         } else {
-            list[size++] = c->args[i++];
+            list[size++] = c->args[i];
         }
     }
 
