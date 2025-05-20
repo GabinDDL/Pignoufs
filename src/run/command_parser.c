@@ -54,6 +54,9 @@ static COMMAND_TYPE get_command_type(const char *command_name) {
     if (strcmp(command_name, "unmount") == 0) {
         return Unmount;
     }
+    if (strcmp(command_name, "find") == 0) {
+        return Find;
+    }
     return Unknown;
 }
 
