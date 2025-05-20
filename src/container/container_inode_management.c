@@ -295,7 +295,8 @@ int print_inodes_by_name(int fd, char *arg) {
             printf("%s\n", inode->data.name);
         }
 
-        if(sp->data.nb_f == file_found) break;
+        if (sp->data.nb_f == file_found)
+            break;
 
         cleanup_threads(thread, 1);
         cleanup_inode_block(fd, inode, i, nb_bitmaps);
@@ -343,7 +344,8 @@ int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modi
             printf("%s\n", inode->data.name);
         }
 
-        if(sp->data.nb_f == file_found) break;
+        if (sp->data.nb_f == file_found)
+            break;
 
         cleanup_threads(thread, 1);
         cleanup_inode_block(fd, inode, i, nb_bitmaps);
@@ -388,7 +390,8 @@ int print_inodes_by_size(int fd, bool supSize, bool infSize, char *arg) {
             printf("%s\n", inode->data.name);
         }
 
-        if(sp->data.nb_f == file_found) break;
+        if (sp->data.nb_f == file_found)
+            break;
 
         cleanup_threads(thread, 1);
         cleanup_inode_block(fd, inode, i, nb_bitmaps);

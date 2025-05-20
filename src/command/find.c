@@ -40,7 +40,7 @@ int find_cmd(const struct command *c) {
     }
 
     int size = 0;
-    for (int i = 0; i < c->nb_args; i+=2) {
+    for (int i = 0; i < c->nb_args; i += 2) {
         if (strcmp(c->args[i], "-name") == 0) {
             flags = true;
             if (name == -1) {
@@ -108,7 +108,7 @@ int find_cmd(const struct command *c) {
         }
     }
 
-    if(!flags){
+    if (!flags) {
         perror("Error : No flags used with find !");
         return EXIT_FAILURE;
     }
