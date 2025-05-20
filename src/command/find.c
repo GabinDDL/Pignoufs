@@ -125,6 +125,7 @@ int find_cmd(const struct command *c) {
     if (eqSize_start > -1)
         print_inodes_by_size(fd, false, false, eqSize_start, eqSize_end, list);
 
+    free(list);
     close(fd);
     return EXIT_SUCCESS;
 }
