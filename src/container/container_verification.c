@@ -155,35 +155,6 @@ static bool verify_allocated(const struct super_block *sp, const struct block *b
     return true;
 }
 
-/**
- * Verifie que les fichiers ont une quantité de blocs allouables correspondant à leurs tailles
- */
-// static bool verify_size_file(const struct super_block *sp, const struct block *blocks) {
-//     int nb_inodes = sp->data.nb_i;
-//     int nb_bitmaps = get_nb_bitmaps(sp->data.nb_b);
-//
-//     for(int i = 0; i < nb_inodes; i++){
-//         struct inode_block *inode = &blocks[1 + nb_bitmaps + i];
-//
-//         if(!is_existing_file(inode)) continue;
-//
-//         int file_size = inode->data.size;
-//         int expected_size = (file_size + sizeof(struct block) - 1) / sizeof(struct block);
-//
-//         int cpt = 0;
-//         for(int j = 0; j < (INODE_NB_ADDRESS - 1) ; j++){
-//
-//         }
-//
-//         if(expected_size != cpt){
-//             fprintf(stderr, "Error : The size expected for the file %s doesn't match the actual !",
-//             inode->data.name); return false;
-//         }
-//     }
-//
-//     return EXIT_SUCCESS;
-// }
-
 int verify_container(int fd) {
     if (manage_container_mount(fd, false) != EXIT_SUCCESS) { // On démonte le système de fichier
         fprintf(stderr, "Container failed to be unmounted.\n");

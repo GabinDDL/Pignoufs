@@ -265,7 +265,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
     return count;
 }
 
-int print_inodes_by_name(int fd, int index_start, int index_end, char **list) {
+int print_inodes_by_name(int fd, bool flags, int index_start, int index_end, char **list) {
     struct super_block *sp = get_super_block_to_read(fd);
     if (sp == NULL)
         return EXIT_FAILURE;
@@ -288,7 +288,9 @@ int print_inodes_by_name(int fd, int index_start, int index_end, char **list) {
 
         // voir si ça correspond aux noms et print si c'est le cas
         for (int j = index_start; j <= index_end; j++) {
-            if (strstr(inode->data.name, list[j]) != NULL) {
+            if (flags && strstr(inode->data.name, list[j]) != NULL) {
+                printf("%s", inode->data.name);
+            } else if (!flags && is_same_name_file(inode, list[j])) {
                 printf("%s", inode->data.name);
             }
         }

@@ -9,15 +9,12 @@
 
 int find_cmd(const struct command *c) {
     if (c->command_type != Find) {
-        perror("Ls run the wrong command");
+        perror("Find run the wrong command");
         return EXIT_FAILURE;
     }
 
     if (c->nb_args < 1) {
         fprintf(stderr, "Wrong number of argument for find : %ld should be 1.\n", c->nb_args);
-        return EXIT_FAILURE;
-    } else if (c->nb_args % 2 == 1) {
-        fprintf(stderr, "Wrong number of argument for find : %ld should be even.\n", c->nb_args);
         return EXIT_FAILURE;
     }
 
@@ -47,6 +44,8 @@ int find_cmd(const struct command *c) {
     int eqSize_start = -1;
     int eqSize_end = -1;
 
+    bool flags = false;
+
     char **list = malloc(c->nb_args * sizeof(char *));
     if (list == NULL) {
         perror("Error malloc");
@@ -56,30 +55,35 @@ int find_cmd(const struct command *c) {
     int size = 0;
     for (int i = 0; i < c->nb_args; i++) {
         if (strcmp(c->args[i], "-name") == 0) {
+            flags = true;
             if (name_start == -1) {
                 name_start = size;
                 name_end = size;
             } else
                 name_end++;
         } else if (strcmp(c->args[i], "-ctime") == 0) {
+            flags = true;
             if (creation_time_start == -1) {
                 creation_time_start = size;
                 creation_time_end = size;
             } else
                 creation_time_end++;
         } else if (strcmp(c->args[i], "-atime") == 0) {
+            flags = true;
             if (access_time_start == -1) {
                 access_time_start = size;
                 access_time_end = size;
             } else
                 access_time_end++;
         } else if (strcmp(c->args[i], "-mtime") == 0) {
+            flags = true;
             if (modification_time_start == -1) {
                 modification_time_start = size;
                 modification_time_end = size;
             } else
                 modification_time_end++;
         } else if (strcmp(c->args[i], "-size") == 0) {
+            flags = true;
             if ((c->args[i + 1])[0] == '+') {
                 if (supSize_start == -1) {
                     supSize_start = size;
@@ -107,7 +111,7 @@ int find_cmd(const struct command *c) {
         return EXIT_FAILURE;
 
     if (name_start > -1)
-        print_inodes_by_name(fd, name_start, name_end, list);
+        print_inodes_by_name(fd, flags, name_start, name_end, list);
     if (creation_time_start > -1)
         print_inodes_by_date(fd, true, false, false, creation_time_start, creation_time_end, list);
     if (access_time_start > -1)
