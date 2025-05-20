@@ -265,7 +265,7 @@ int list_inodes(int fd, struct inode_block_with_address ***out_list, int32_t *nb
     return count;
 }
 
-int print_inodes_by_name(int fd, bool flags, int index_start, int index_end, char **list) {
+int print_inodes_by_name(int fd, bool flags, char *arg) {
     struct super_block *sp = get_super_block_to_read(fd);
     if (sp == NULL)
         return EXIT_FAILURE;
@@ -287,12 +287,10 @@ int print_inodes_by_name(int fd, bool flags, int index_start, int index_end, cha
         }
 
         // voir si ça correspond aux noms et print si c'est le cas
-        for (int j = index_start; j <= index_end; j++) {
-            if (flags && strstr(inode->data.name, list[j]) != NULL) {
-                printf("%s", inode->data.name);
-            } else if (!flags && is_same_name_file(inode, list[j])) {
-                printf("%s", inode->data.name);
-            }
+        if (flags && strstr(inode->data.name, arg) != NULL) {
+            printf("%s\n", inode->data.name);
+        } else if (!flags && is_same_name_file(inode, arg)) {
+            printf("%s\n", inode->data.name);
         }
         cleanup_threads(thread, 1);
     }
@@ -300,8 +298,7 @@ int print_inodes_by_name(int fd, bool flags, int index_start, int index_end, cha
     return EXIT_SUCCESS;
 }
 
-int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modification_time, int index_start,
-                         int index_end, char **list) {
+int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modification_time, char *arg) {
     struct super_block *sp = get_super_block_to_read(fd);
     if (sp == NULL)
         return EXIT_FAILURE;
@@ -322,17 +319,15 @@ int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modi
             continue;
         }
 
-        for (int j = index_start; j <= index_end; j++) {
-            time_t tmp = parse_time(list[j]);
-            if (tmp == (time_t)-1)
-                fprintf(stderr, "Error with the argument %s", list[j]);
-            if (creation_time && ((time_t)inode->data.creation_date == tmp)) {
-                printf("%s", inode->data.name);
-            } else if (access_time && ((time_t)inode->data.last_access_date == tmp)) {
-                printf("%s", inode->data.name);
-            } else if (modification_time && ((time_t)inode->data.last_modification_date == tmp)) {
-                printf("%s", inode->data.name);
-            }
+        time_t tmp = parse_time(arg);
+        if (tmp == (time_t)-1)
+            fprintf(stderr, "Error with the argument %s", arg);
+        if (creation_time && ((time_t)inode->data.creation_date == tmp)) {
+            printf("%s\n", inode->data.name);
+        } else if (access_time && ((time_t)inode->data.last_access_date == tmp)) {
+            printf("%s\n", inode->data.name);
+        } else if (modification_time && ((time_t)inode->data.last_modification_date == tmp)) {
+            printf("%s\n", inode->data.name);
         }
         cleanup_threads(thread, 1);
     }
@@ -340,7 +335,7 @@ int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modi
     return EXIT_SUCCESS;
 }
 
-int print_inodes_by_size(int fd, bool supSize, bool infSize, int index_start, int index_end, char **list) {
+int print_inodes_by_size(int fd, bool supSize, bool infSize, char *arg) {
     struct super_block *sp = get_super_block_to_read(fd);
     if (sp == NULL)
         return EXIT_FAILURE;
@@ -361,14 +356,12 @@ int print_inodes_by_size(int fd, bool supSize, bool infSize, int index_start, in
             continue;
         }
 
-        for (int j = index_start; j <= index_end; j++) {
-            if (supSize && inode->data.size > atoi(list[j])) {
-                printf("%s", inode->data.name);
-            } else if (infSize && inode->data.size < atoi(list[j])) {
-                printf("%s", inode->data.name);
-            } else if (!(infSize && supSize) && inode->data.size == atoi(list[j])) {
-                printf("%s", inode->data.name);
-            }
+        if (supSize && inode->data.size > atoi(arg + 1)) {
+            printf("%s\n", inode->data.name);
+        } else if (infSize && inode->data.size < atoi(arg + 1)) {
+            printf("%s\n", inode->data.name);
+        } else if (!(infSize && supSize) && inode->data.size == atoi(arg + 1)) {
+            printf("%s\n", inode->data.name);
         }
         cleanup_threads(thread, 1);
     }

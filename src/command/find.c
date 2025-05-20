@@ -29,20 +29,13 @@ int find_cmd(const struct command *c) {
      * -size x : taille égale à x
      */
 
-    int name_start = -1;
-    int name_end = -1;
-    int creation_time_start = -1;
-    int creation_time_end = -1;
-    int access_time_start = -1;
-    int access_time_end = -1;
-    int modification_time_start = -1;
-    int modification_time_end = -1;
-    int supSize_start = -1;
-    int supSize_end = -1;
-    int infSize_start = -1;
-    int infSize_end = -1;
-    int eqSize_start = -1;
-    int eqSize_end = -1;
+    int name = -1;
+    int creation_time = -1;
+    int access_time = -1;
+    int modification_time = -1;
+    int supSize = -1;
+    int infSize = -1;
+    int eqSize = -1;
 
     bool flags = false;
 
@@ -56,53 +49,68 @@ int find_cmd(const struct command *c) {
     for (int i = 0; i < c->nb_args; i++) {
         if (strcmp(c->args[i], "-name") == 0) {
             flags = true;
-            if (name_start == -1) {
-                name_start = size;
-                name_end = size;
-            } else
-                name_end++;
+            if (name == -1) {
+                name = size;
+                list[size++] = c->args[++i];
+            } else {
+                fprintf(stderr, "Flag -name already used !");
+                return EXIT_FAILURE;
+            }
         } else if (strcmp(c->args[i], "-ctime") == 0) {
             flags = true;
-            if (creation_time_start == -1) {
-                creation_time_start = size;
-                creation_time_end = size;
-            } else
-                creation_time_end++;
+            if (creation_time == -1) {
+                creation_time = size;
+                list[size++] = c->args[++i];
+            } else {
+                fprintf(stderr, "Flag -ctime already used !");
+                return EXIT_FAILURE;
+            }
         } else if (strcmp(c->args[i], "-atime") == 0) {
             flags = true;
-            if (access_time_start == -1) {
-                access_time_start = size;
-                access_time_end = size;
-            } else
-                access_time_end++;
+            if (access_time == -1) {
+                access_time = size;
+                list[size++] = c->args[++i];
+            } else {
+                fprintf(stderr, "Flag -atime already used !");
+                return EXIT_FAILURE;
+            }
         } else if (strcmp(c->args[i], "-mtime") == 0) {
             flags = true;
-            if (modification_time_start == -1) {
-                modification_time_start = size;
-                modification_time_end = size;
-            } else
-                modification_time_end++;
+            if (modification_time == -1) {
+                modification_time = size;
+                list[size++] = c->args[++i];
+            } else {
+                fprintf(stderr, "Flag -mtime already used !");
+                return EXIT_FAILURE;
+            }
         } else if (strcmp(c->args[i], "-size") == 0) {
             flags = true;
             if ((c->args[i + 1])[0] == '+') {
-                if (supSize_start == -1) {
-                    supSize_start = size;
-                    supSize_end = size;
-                } else
-                    supSize_end++;
+                if (supSize == -1) {
+                    supSize = size;
+                    list[size++] = c->args[++i];
+                } else {
+                    fprintf(stderr, "Flag -size already used !");
+                    return EXIT_FAILURE;
+                }
             } else if ((c->args[i + 1])[0] == '-') {
-                if (infSize_start == -1) {
-                    infSize_start = size;
-                    infSize_end = size;
-                } else
-                    infSize_end++;
-            } else if (eqSize_start == -1) {
-                eqSize_end = size;
-                eqSize_start = size;
-            } else
-                eqSize_end++;
+                if (infSize == -1) {
+                    infSize = size;
+                    list[size++] = c->args[++i];
+                } else {
+                    fprintf(stderr, "Flag -name already used !");
+                    return EXIT_FAILURE;
+                }
+            } else if (eqSize == -1) {
+                eqSize = size;
+                list[size++] = c->args[++i];
+            } else {
+                fprintf(stderr, "Flag -size already used !");
+                return EXIT_FAILURE;
+            }
         } else {
-            list[size++] = c->args[i];
+            fprintf(stderr, "Wrong argument : %s isn't a correct argument", c->args[i]);
+            return EXIT_FAILURE;
         }
     }
 
@@ -110,20 +118,20 @@ int find_cmd(const struct command *c) {
     if (fd < 0)
         return EXIT_FAILURE;
 
-    if (name_start > -1)
-        print_inodes_by_name(fd, flags, name_start, name_end, list);
-    if (creation_time_start > -1)
-        print_inodes_by_date(fd, true, false, false, creation_time_start, creation_time_end, list);
-    if (access_time_start > -1)
-        print_inodes_by_date(fd, false, true, false, access_time_start, access_time_end, list);
-    if (modification_time_start > -1)
-        print_inodes_by_date(fd, false, false, true, modification_time_start, modification_time_end, list);
-    if (supSize_start > -1)
-        print_inodes_by_size(fd, true, false, supSize_start, supSize_end, list);
-    if (infSize_start > -1)
-        print_inodes_by_size(fd, false, true, infSize_start, infSize_end, list);
-    if (eqSize_start > -1)
-        print_inodes_by_size(fd, false, false, eqSize_start, eqSize_end, list);
+    if (name > -1)
+        print_inodes_by_name(fd, flags, list[name]);
+    if (creation_time > -1)
+        print_inodes_by_date(fd, true, false, false, list[creation_time]);
+    if (access_time > -1)
+        print_inodes_by_date(fd, false, true, false, list[access_time]);
+    if (modification_time > -1)
+        print_inodes_by_date(fd, false, false, true, list[modification_time]);
+    if (supSize > -1)
+        print_inodes_by_size(fd, true, false, list[supSize]);
+    if (infSize > -1)
+        print_inodes_by_size(fd, false, true, list[infSize]);
+    if (eqSize > -1)
+        print_inodes_by_size(fd, false, false, list[eqSize]);
 
     free(list);
     close(fd);
