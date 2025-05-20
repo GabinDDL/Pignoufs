@@ -13,21 +13,10 @@ int find_cmd(const struct command *c) {
         return EXIT_FAILURE;
     }
 
-    if (c->nb_args < 1) {
-        fprintf(stderr, "Wrong number of argument for find : %ld should be 1.\n", c->nb_args);
+    if (c->nb_args < 2) {
+        fprintf(stderr, "Wrong number of argument for find : %ld but should be at least 2.\n", c->nb_args);
         return EXIT_FAILURE;
     }
-
-    /**
-     * Options à faire :
-     * -name : nom
-     * -atime : access_time
-     * -ctime : creation_time
-     * -mtime : modification_time
-     * -size +x : taille supérieur à x
-     * -size -x : taille infèrieur à x
-     * -size x : taille égale à x
-     */
 
     int name = -1;
     int creation_time = -1;
@@ -114,12 +103,17 @@ int find_cmd(const struct command *c) {
         }
     }
 
+    if(!flags){
+        perror("Error : No flags used with find !");
+        return EXIT_FAILURE;
+    }
+
     int fd = open_container_to_read_write(c->container_path);
     if (fd < 0)
         return EXIT_FAILURE;
 
     if (name > -1)
-        print_inodes_by_name(fd, flags, list[name]);
+        print_inodes_by_name(fd, list[name]);
     if (creation_time > -1)
         print_inodes_by_date(fd, true, false, false, list[creation_time]);
     if (access_time > -1)
