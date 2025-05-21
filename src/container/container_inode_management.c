@@ -335,8 +335,8 @@ int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modi
         }
 
         file_found++;
-        
-        time_t t = ((time_t) inode->data.creation_date);
+
+        time_t t = ((time_t)inode->data.creation_date);
         struct tm *tm_info = localtime(&t);
         char buffer[64];
         strftime(buffer, sizeof(buffer), "%b %d %H:%M", tm_info);

@@ -55,14 +55,14 @@ int find_cmd(const struct command *c) {
             if (creation_time == -1) {
                 creation_time = size;
 
-                char* month = c->args[i + 1];
-                char* day = c->args[i + 2];
-                char* hour = c->args[i + 3];
+                char *month = c->args[i + 1];
+                char *day = c->args[i + 2];
+                char *hour = c->args[i + 3];
 
                 char *arg = malloc(32);
                 snprintf(arg, 32, "%s %s %s", month, day, hour);
                 list[size++] = arg;
-                i+=2;
+                i += 2;
             } else {
                 fprintf(stderr, "Flag -ctime already used !");
                 return EXIT_FAILURE;
@@ -71,15 +71,15 @@ int find_cmd(const struct command *c) {
             flags = true;
             if (access_time == -1) {
                 access_time = size;
-                
-                char* month = c->args[i + 1];
-                char* day = c->args[i + 2];
-                char* hour = c->args[i + 3];
+
+                char *month = c->args[i + 1];
+                char *day = c->args[i + 2];
+                char *hour = c->args[i + 3];
 
                 char *arg = malloc(32);
                 snprintf(arg, 32, "%s %s %s", month, day, hour);
                 list[size++] = arg;
-                i+=2;
+                i += 2;
             } else {
                 fprintf(stderr, "Flag -atime already used !");
                 return EXIT_FAILURE;
@@ -88,15 +88,15 @@ int find_cmd(const struct command *c) {
             flags = true;
             if (modification_time == -1) {
                 modification_time = size;
-                
-                char* month = c->args[i + 1];
-                char* day = c->args[i + 2];
-                char* hour = c->args[i + 3];
+
+                char *month = c->args[i + 1];
+                char *day = c->args[i + 2];
+                char *hour = c->args[i + 3];
 
                 char *arg = malloc(32);
                 snprintf(arg, 32, "%s %s %s", month, day, hour);
                 list[size++] = arg;
-                i=+2;
+                i = +2;
             } else {
                 fprintf(stderr, "Flag -mtime already used !");
                 return EXIT_FAILURE;
