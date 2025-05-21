@@ -305,6 +305,7 @@ int print_inodes_by_name(int fd, char *arg) {
         cleanup_inode_block(fd, inode, i, nb_bitmaps);
     }
 
+    free(arg);
     cleanup_super_block(fd, sp);
     return EXIT_SUCCESS;
 }
@@ -334,15 +335,17 @@ int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modi
         }
 
         file_found++;
+        
+        time_t t = ((time_t) inode->data.creation_date);
+        struct tm *tm_info = localtime(&t);
+        char buffer[64];
+        strftime(buffer, sizeof(buffer), "%b %d %H:%M", tm_info);
 
-        time_t tmp = parse_time(arg);
-        if (tmp == (time_t)-1)
-            fprintf(stderr, "Error with the argument %s", arg);
-        if (creation_time && ((time_t)inode->data.creation_date == tmp)) {
+        if (creation_time && strcmp(arg, buffer) == 0) {
             printf("%s\n", inode->data.name);
-        } else if (access_time && ((time_t)inode->data.last_access_date == tmp)) {
+        } else if (access_time && strcmp(arg, buffer) == 0) {
             printf("%s\n", inode->data.name);
-        } else if (modification_time && ((time_t)inode->data.last_modification_date == tmp)) {
+        } else if (modification_time && strcmp(arg, buffer) == 0) {
             printf("%s\n", inode->data.name);
         }
 

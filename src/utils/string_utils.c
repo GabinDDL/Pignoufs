@@ -45,7 +45,7 @@ time_t parse_time(const char *s) {
     tm.tm_sec = 0;
 
     time_t res = mktime(&tm);
-    if (res == (time_t)-1) {
+    if (res == (time_t) -1) {
         perror("Error while recreating time");
     }
     return res;
