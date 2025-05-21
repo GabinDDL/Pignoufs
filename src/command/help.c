@@ -56,8 +56,8 @@ static void print_help() {
     printf("- \033[1munmount fsname\033[0m : unmount blocks locks tools for the container.\n\n");
     printf(
         "- \033[1mfind fsname\033[0m [\033[1m-name\033[0m] [\033[1m-atime\033[0m] [\033[1m-ctime\033[0m] "
-        "[\033[1m-mtime\033[0m] [\033[1m-size\033[0m] : Display the names of all files stored in "
-        "the filesystem \033[1mfsname\033[0m.\n\n"
+        "[\033[1m-mtime\033[0m] [\033[1m-size\033[0m] : Display the names of all files who match any of the following "
+        "mask used\n\n"
         "  \033[1mfind fsname -name nom\033[0m : display files whose name contains the given argument\n"
         "  \033[1mfind fsname -atime date\033[0m : display files whose last access time correspond to the given "
         "argument\n"

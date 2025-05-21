@@ -272,10 +272,10 @@ int print_inodes_by_name(int fd, char *arg) {
 
     int32_t nb_bitmaps = get_nb_bitmaps(sp->data.nb_b);
     int nb_inodes = sp->data.nb_i;
-    pthread_t *thread = NULL;
     int file_found = 0;
 
     for (int i = 0; i < nb_inodes; i++) {
+        pthread_t *thread = NULL;
         struct inode_block *inode = load_inode_block(fd, i, true, nb_bitmaps, 1, &thread);
         if (inode == NULL) {
             cleanup_threads(thread, 1);
@@ -295,14 +295,16 @@ int print_inodes_by_name(int fd, char *arg) {
             printf("%s\n", inode->data.name);
         }
 
-        if (sp->data.nb_f == file_found)
+        if (sp->data.nb_f == file_found) {
+            cleanup_threads(thread, 1);
+            cleanup_inode_block(fd, inode, i, nb_bitmaps);
             break;
+        }
 
         cleanup_threads(thread, 1);
         cleanup_inode_block(fd, inode, i, nb_bitmaps);
     }
 
-    cleanup_threads(thread, 1);
     cleanup_super_block(fd, sp);
     return EXIT_SUCCESS;
 }
@@ -314,10 +316,10 @@ int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modi
 
     int32_t nb_bitmaps = get_nb_bitmaps(sp->data.nb_b);
     int nb_inodes = sp->data.nb_i;
-    pthread_t *thread = NULL;
     int file_found = 0;
 
     for (int i = 0; i < nb_inodes; i++) {
+        pthread_t *thread = NULL;
         struct inode_block *inode = load_inode_block(fd, i, true, nb_bitmaps, 1, &thread);
         if (inode == NULL) {
             cleanup_threads(thread, 1);
@@ -344,14 +346,16 @@ int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modi
             printf("%s\n", inode->data.name);
         }
 
-        if (sp->data.nb_f == file_found)
+        if (sp->data.nb_f == file_found) {
+            cleanup_threads(thread, 1);
+            cleanup_inode_block(fd, inode, i, nb_bitmaps);
             break;
+        }
 
         cleanup_threads(thread, 1);
         cleanup_inode_block(fd, inode, i, nb_bitmaps);
     }
 
-    cleanup_threads(thread, 1);
     cleanup_super_block(fd, sp);
     return EXIT_SUCCESS;
 }
@@ -363,10 +367,10 @@ int print_inodes_by_size(int fd, bool supSize, bool infSize, char *arg) {
 
     int32_t nb_bitmaps = get_nb_bitmaps(sp->data.nb_b);
     int nb_inodes = sp->data.nb_i;
-    pthread_t *thread = NULL;
     int file_found = 0;
 
     for (int i = 0; i < nb_inodes; i++) {
+        pthread_t *thread = NULL;
         struct inode_block *inode = load_inode_block(fd, i, true, nb_bitmaps, 1, &thread);
         if (inode == NULL) {
             cleanup_threads(thread, 1);
@@ -386,18 +390,20 @@ int print_inodes_by_size(int fd, bool supSize, bool infSize, char *arg) {
             printf("%s\n", inode->data.name);
         } else if (infSize && inode->data.size < atoi(arg + 1)) {
             printf("%s\n", inode->data.name);
-        } else if (!(infSize && supSize) && inode->data.size == atoi(arg + 1)) {
+        } else if ((!infSize && !supSize) && inode->data.size == atoi(arg + 1)) {
             printf("%s\n", inode->data.name);
         }
 
-        if (sp->data.nb_f == file_found)
+        if (sp->data.nb_f == file_found) {
+            cleanup_threads(thread, 1);
+            cleanup_inode_block(fd, inode, i, nb_bitmaps);
             break;
+        }
 
         cleanup_threads(thread, 1);
         cleanup_inode_block(fd, inode, i, nb_bitmaps);
     }
 
-    cleanup_threads(thread, 1);
     cleanup_super_block(fd, sp);
     return EXIT_SUCCESS;
 }
