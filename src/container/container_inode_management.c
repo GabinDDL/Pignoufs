@@ -390,7 +390,7 @@ int print_inodes_by_size(int fd, bool supSize, bool infSize, char *arg) {
             printf("%s\n", inode->data.name);
         } else if (infSize && inode->data.size < atoi(arg + 1)) {
             printf("%s\n", inode->data.name);
-        } else if ((!infSize && !supSize) && inode->data.size == atoi(arg + 1)) {
+        } else if (inode->data.size == atoi(arg)) {
             printf("%s\n", inode->data.name);
         }
 
