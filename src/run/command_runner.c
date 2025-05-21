@@ -7,6 +7,7 @@
 #include "../command/command.h"
 #include "../command/cp.h"
 #include "../command/df.h"
+#include "../command/find.h"
 #include "../command/fsck.h"
 #include "../command/help.h"
 #include "../command/input.h"
@@ -55,6 +56,8 @@ int run_command(const struct command *command) {
             return mount_cmd(command);
         case Unmount:
             return unmount_cmd(command);
+        case Find:
+            return find_cmd(command);
         default:
             perror("Unknown command");
             return EXIT_FAILURE;

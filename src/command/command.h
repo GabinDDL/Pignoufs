@@ -21,7 +21,8 @@ typedef enum command_type {
     Fsck = 12,
     Mount = 13,
     Unmount = 14,
-    Unknown = 15
+    Find = 15,
+    Unknown = 16
 } COMMAND_TYPE;
 
 struct command {

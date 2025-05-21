@@ -27,4 +27,10 @@ void remove_inodes(int fd, char **files, int size);
  */
 int change_rights(int fd, char **list, bool read, bool changed_read, bool write, bool changed_write, int size);
 
+int print_inodes_by_name(int fd, char *arg);
+
+int print_inodes_by_date(int fd, bool creation_time, bool access_time, bool modification_time, char *arg);
+
+int print_inodes_by_size(int fd, bool supSize, bool infSize, char *arg);
+
 #endif // CONTAINER_INODE_MANAGEMENT_H
